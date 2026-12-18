@@ -1,25 +1,3 @@
---[[
-===============================================================================
-                         ALIAN PANEL V1 — AVISO DE AUTORÍA
-===============================================================================
-Autor / proyecto: ALIAN PANEL V1
-Copyright (c) 2026 ALIAN PANEL V1. Todos los derechos reservados.
-
-Este archivo y sus elementos originales de marca, diseño y presentación
-pertenecen a su autor, siempre que este tenga los derechos correspondientes.
-
-NO SE AUTORIZA, SIN PERMISO ESCRITO DEL TITULAR:
-- Quitar o reemplazar los créditos de autoría.
-- Redistribuir el proyecto atribuyéndoselo a otra persona.
-- Publicar copias modificadas como si fueran el proyecto original.
-
-La modificación técnica de una copia no transfiere la autoría del proyecto.
-Este aviso identifica la autoría, pero no impide técnicamente editar el archivo.
-
-===============================================================================
-]]
-
--- ===== ALIAN PANEL V1 =====
 Players = game:GetService("Players")
 RunService = game:GetService("RunService")
 UserInputService = game:GetService("UserInputService")
