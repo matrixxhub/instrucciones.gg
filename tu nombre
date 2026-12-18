@@ -1996,7 +1996,8 @@ FLY_PAD = 8
 
 flyTouchGui = Instance.new("ScreenGui")
 flyTouchGui.Name = "AlianFlyControls"
-flyTouchGui.ResetOnSpawn = falseflyTouchGui.DisplayOrder = 998
+flyTouchGui.ResetOnSpawn = false
+flyTouchGui.DisplayOrder = 998
 flyTouchGui.Parent = player:WaitForChild("PlayerGui")
 
 function resetHoldButtons(registro)    for _, reset in ipairs(registro) do pcall(reset) end
