@@ -1509,6 +1509,7 @@ end
 
 local MIKA_OPENAI_PROXY_URL = "https://matrix-hub-gateway.maticuentaparatiktok.workers.dev/ask"
 local MikaLastProviderError = "Aún no se ha realizado una petición."
+local MikaNoTimeout = false
 
 function MikaLocalAI.Answer(question, onCountdown)
     if type(question) ~= "string" or Normalize(question) == "" then
@@ -1530,11 +1531,20 @@ function MikaLocalAI.Answer(question, onCountdown)
         MikaLocalAI.SetProvider("Gemini", false)
         MikaLastProviderError = "Modo local activado manualmente."
         return "API desactivada. Mika responderá únicamente con su conocimiento local."
+    elseif command == "/eliminar tiempo de espera" then
+        MikaNoTimeout = true
+        MikaLastProviderError = "Tiempo de espera desactivado manualmente."
+        return "Límite de espera eliminado. Gemini podrá tardar lo necesario; el respaldo local seguirá disponible si la petición falla."
+    elseif command == "/restaurar tiempo de espera" then
+        MikaNoTimeout = false
+        MikaLastProviderError = "Límite de espera restaurado a 60 segundos."
+        return "Límite de espera restaurado: 60 segundos."
     elseif command == "/api status" then
+        local timeoutStatus = MikaNoTimeout and "sin límite de espera" or "límite de 60 segundos"
         if ExternalAdapter.Enabled and ExternalAdapter.Active == "Gemini" then
-            return "API activada: Gemini. Último estado: " .. tostring(MikaLastProviderError)
+            return "API activada: Gemini. Tiempo de espera: " .. timeoutStatus .. ". Último estado: " .. tostring(MikaLastProviderError)
         end
-        return "API desactivada. Mika está usando el modo local. Último estado: " .. tostring(MikaLastProviderError)
+        return "API desactivada. Mika está usando el modo local. Tiempo de espera: " .. timeoutStatus .. ". Último estado: " .. tostring(MikaLastProviderError)
     end
 
     local providerFailed = false
@@ -1554,15 +1564,24 @@ function MikaLocalAI.Answer(question, onCountdown)
                 completed = true
             end)
             local remaining = 60
-            if type(onCountdown) == "function" then
-                pcall(onCountdown, remaining)
-            end
-            while not completed and remaining > 0 do
-                task.wait(1)
-                if not completed then
-                    remaining -= 1
-                    if type(onCountdown) == "function" then
-                        pcall(onCountdown, remaining)
+            if MikaNoTimeout then
+                if type(onCountdown) == "function" then
+                    pcall(onCountdown, "sin límite de espera")
+                end
+                while not completed do
+                    task.wait(0.1)
+                end
+            else
+                if type(onCountdown) == "function" then
+                    pcall(onCountdown, remaining)
+                end
+                while not completed and remaining > 0 do
+                    task.wait(1)
+                    if not completed then
+                        remaining -= 1
+                        if type(onCountdown) == "function" then
+                            pcall(onCountdown, remaining)
+                        end
                     end
                 end
             end
