@@ -1525,9 +1525,10 @@ function MikaLocalAI.Answer(question)
             return "API activada. Mika usará Gemini y recurrirá al conocimiento local si no obtiene respuesta."
         end
         return tostring(message or "No se pudo activar la API.")
-    elseif command == "/api off" then
+    elseif command == "/local" or command == "/api off" then
         MikaLocalAI.SetProvider("Gemini", false)
-        return "API desactivada. Mika responderá con su conocimiento local."
+        MikaLastProviderError = "Modo local activado manualmente."
+        return "API desactivada. Mika responderá únicamente con su conocimiento local."
     elseif command == "/api status" then
         if ExternalAdapter.Enabled and ExternalAdapter.Active == "Gemini" then
             return "API activada: Gemini. Último estado: " .. tostring(MikaLastProviderError)
@@ -1535,6 +1536,7 @@ function MikaLocalAI.Answer(question)
         return "API desactivada. Mika está usando el modo local."
     end
 
+    local providerFailed = false
     if ExternalAdapter.Enabled and ExternalAdapter.Active then
         local provider = ExternalAdapter.Providers[ExternalAdapter.Active]
         if type(provider) == "function" then
@@ -1544,6 +1546,7 @@ function MikaLocalAI.Answer(question)
                 SaveHistory(question, result)
                 return result
             end
+            providerFailed = true
             if not ok then
                 MikaLastProviderError = "Error del cliente: " .. tostring(result):sub(1, 180)
             elseif type(providerError) == "string" and providerError ~= "" then
@@ -1551,17 +1554,30 @@ function MikaLocalAI.Answer(question)
             else
                 MikaLastProviderError = "La petición no devolvió una respuesta válida."
             end
+        else
+            providerFailed = true
+            MikaLastProviderError = "El proveedor Gemini no está disponible."
         end
+        MikaLocalAI.SetProvider("Gemini", false)
     end
     local localAnswer = MikaLocalAI.AnswerLocal(question)
     if type(localAnswer) == "string" and Normalize(localAnswer) ~= "" then
+        if providerFailed then
+            return "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n" .. localAnswer
+        end
         return localAnswer
     end
     local sourceAnswer = BuildSourceAnswer(question)
     if type(sourceAnswer) == "string" and Normalize(sourceAnswer) ~= Normalize(MATRIXHUB_NO_ANSWER) then
+        if providerFailed then
+            return "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n" .. sourceAnswer
+        end
         return sourceAnswer
     end
     SaveHistory(question, MATRIXHUB_NO_ANSWER)
+    if providerFailed then
+        return "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n" .. MATRIXHUB_NO_ANSWER
+    end
     return MATRIXHUB_NO_ANSWER
 end
 
