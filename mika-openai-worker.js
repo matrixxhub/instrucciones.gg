@@ -66,9 +66,8 @@ async function callGemini(env, prompt) {
 
 async function callGroq(env, prompt) {
   if (!env.GROQ_API_KEY) return "";
-  const response = await fetch(
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     signal: AbortSignal.timeout(10000),
-     "https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "authorization": `Bearer ${env.GROQ_API_KEY}`,
@@ -91,9 +90,8 @@ async function callGroq(env, prompt) {
 
 async function callOpenRouter(env, prompt) {
   if (!env.OPENROUTER_API_KEY) return "";
-  const response = await fetch(
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     signal: AbortSignal.timeout(10000),
-     "https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       "authorization": `Bearer ${env.OPENROUTER_API_KEY}`,
