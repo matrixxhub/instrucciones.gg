@@ -1511,6 +1511,66 @@ local MIKA_OPENAI_PROXY_URL = "https://matrix-hub-gateway.maticuentaparatiktok.w
 local MikaLastProviderError = "Aún no se ha realizado una petición."
 local MikaNoTimeout = false
 
+
+local MIKA_INPUT_POLICY_VERSION = 1
+
+local MIKA_BLOCKED_TERMS = {
+    profanity = {
+        "pendejo", "pendeja", "puto", "puta", "putas", "putos",
+        "mierda", "verga", "chingar", "chingada", "chingado",
+        "chingados", "chingadas", "pinche", "culero", "culera",
+        "imbecil", "idiota", "estupido", "estupida", "mamadas"
+    },
+    sexual = {
+        "sexo", "sexual", "sexuales", "pornografia", "porno",
+        "pornografico", "pornografica", "desnudos", "desnudez",
+        "masturbacion", "orgasmo", "fetiche", "genitales",
+        "pene", "vagina", "vulva", "nudes"
+    },
+    political = {
+        "politica", "politico", "politicos", "politicas",
+        "eleccion", "elecciones", "electoral", "candidato",
+        "candidata", "candidatos", "candidatas", "partido politico",
+        "partidos politicos", "campana electoral", "votar",
+        "votacion", "presidencial", "propaganda politica"
+    }
+}
+
+local function MikaFindBlockedCategory(question)
+    local normalized = " " .. Normalize(question) .. " "
+    for category, terms in pairs(MIKA_BLOCKED_TERMS) do
+        for _, term in ipairs(terms) do
+            local normalizedTerm = " " .. Normalize(term) .. " "
+            if normalized:find(normalizedTerm, 1, true) then
+                return category
+            end
+        end
+    end
+    return nil
+end
+
+local function MikaBlockedMessage(category)
+    if category == "profanity" then
+        return "No puedo enviar mensajes con insultos o malas palabras. Reformula tu pregunta."
+    elseif category == "sexual" then
+        return "No puedo enviar solicitudes de contenido sexual. Puedes reformular la pregunta con otro enfoque."
+    elseif category == "political" then
+        return "Mika no atiende solicitudes sobre política. Puedes preguntarme sobre otro tema."
+    end
+    return "No puedo enviar esa solicitud. Reformula tu pregunta."
+end
+
+function MikaLocalAI.CheckInput(question)
+    if type(question) ~= "string" then
+        return false, "La pregunta no es válida."
+    end
+    local category = MikaFindBlockedCategory(question)
+    if category then
+        return false, MikaBlockedMessage(category)
+    end
+    return true
+end
+
 function MikaLocalAI.Answer(question, onCountdown)
     if type(question) ~= "string" or Normalize(question) == "" then
         return "Escribe una pregunta."
@@ -1545,6 +1605,12 @@ function MikaLocalAI.Answer(question, onCountdown)
             return "API activada: Gemini. Tiempo de espera: " .. timeoutStatus .. ". Último estado: " .. tostring(MikaLastProviderError)
         end
         return "API desactivada. Mika está usando el modo local. Tiempo de espera: " .. timeoutStatus .. ". Último estado: " .. tostring(MikaLastProviderError)
+    end
+
+    local allowed, blockedMessage = MikaLocalAI.CheckInput(question)
+    if not allowed then
+        MikaLastProviderError = "Solicitud bloqueada por el filtro local."
+        return blockedMessage
     end
 
     local providerFailed = false
@@ -1658,7 +1724,7 @@ local function MikaOpenAIProvider(question, localResults, noTimeout)
     local encoded
     local okEncode, encodeResult = pcall(function()
         return httpService:JSONEncode({
-            question = question,
+            question = "Eres Mika, asistente virtual de MatrixHub. Tu función es responder preguntas, no ejecutar trabajos ni afirmar que modificaste archivos, juegos o cuentas. Puedes responder preguntas generales y explicar el contenido de MatrixHub usando el contexto disponible. Basa las respuestas sobre MatrixHub en el contexto y no inventes funciones. Si no sabes algo, dilo claramente. Responde en español, de forma natural y completa. Pregunta del usuario: " .. question,
             context = context,
             noTimeout = noTimeout == true
         })
@@ -1982,6 +2048,12 @@ local function SubmitQuestion()
     end
     local question = UI.Input.Text
     if type(question) ~= "string" or Normalize(question) == "" then
+        return
+    end
+    local allowed, blockedMessage = MikaLocalAI.CheckInput(question)
+    if not allowed then
+        AddMessage("Mika", blockedMessage)
+        UI.Input.Text = ""
         return
     end
     SubmitBusy = true
