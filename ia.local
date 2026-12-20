@@ -1507,7 +1507,7 @@ function MikaLocalAI.GetProviderState()
     }
 end
 
-local MIKA_OPENAI_PROXY_URL = "https://YOUR-WORKER.workers.dev/ask"
+local MIKA_OPENAI_PROXY_URL = "https://matrix-hub-gateway.maticuentaparatiktok.workers.dev/ask"
 
 function MikaLocalAI.Answer(question)
     if type(question) ~= "string" or Normalize(question) == "" then
