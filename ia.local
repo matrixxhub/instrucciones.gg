@@ -2546,7 +2546,12 @@ function Mika.Iniciar()
 	tamSprite = ps * GRID
 	tamHit = math.max(tamSprite, 44)
 
-	local anterior = jugador:WaitForChild("PlayerGui"):FindFirstChild("MikaVisual")
+	local playerGui = jugador:WaitForChild("PlayerGui")
+	local anteriorLegacy = playerGui:FindFirstChild("MikaLocalAI_Base")
+	if anteriorLegacy then
+		anteriorLegacy:Destroy()
+	end
+	local anterior = playerGui:FindFirstChild("MikaVisual")
 	if anterior then
 		anterior:Destroy()
 	end
@@ -2895,7 +2900,7 @@ function Mika.Decir(texto, expresion)
 		fijar("neutral")
 	end
 
-	local etiquetaRespuesta = agregarLog(false, texto, true)
+	local etiquetaRespuesta = agregarLog(false, texto, panelAbierto)
 	sonar("inicio")
 	estado.hablando = true
 	estado.sucio = true
@@ -2974,6 +2979,11 @@ Mika.Iniciar()
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then
     return
+end
+
+local previousBridge = LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("MikaLocalAI_Bridge")
+if previousBridge then
+    previousBridge:Destroy()
 end
 
 local MikaBridge = Instance.new("Folder")
