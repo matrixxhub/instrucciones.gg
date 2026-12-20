@@ -1288,6 +1288,11 @@ function MikaLocalAI.AnswerLocal(question)
     end
 
     local bestScore = results[1].Score
+    if results[1].Category == "Personas de MatrixHub" then
+        local response = results[1].Description
+        SaveHistory(question, response)
+        return response
+    end
     if results[1].Category == "Cultura general" then
         local response = results[1].Description
         SaveHistory(question, response)
