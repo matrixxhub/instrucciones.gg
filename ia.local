@@ -1557,7 +1557,7 @@ function MikaLocalAI.Answer(question, onCountdown)
             local providerError = nil
             local localResults = MikaLocalAI.Search(question, 6)
             task.spawn(function()
-                local ok, result, err = pcall(provider, question, localResults)
+                local ok, result, err = pcall(provider, question, localResults, MikaNoTimeout)
                 providerOk = ok
                 providerResult = result
                 providerError = err
@@ -1632,7 +1632,7 @@ function MikaLocalAI.Answer(question, onCountdown)
     return MATRIXHUB_NO_ANSWER
 end
 
-local function MikaOpenAIProvider(question, localResults)
+local function MikaOpenAIProvider(question, localResults, noTimeout)
     if type(MIKA_OPENAI_PROXY_URL) ~= "string" or MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
         return nil, "URL del Worker no configurada."
     end
@@ -1659,7 +1659,8 @@ local function MikaOpenAIProvider(question, localResults)
     local okEncode, encodeResult = pcall(function()
         return httpService:JSONEncode({
             question = question,
-            context = context
+            context = context,
+            noTimeout = noTimeout == true
         })
     end)
     if not okEncode or type(encodeResult) ~= "string" then
