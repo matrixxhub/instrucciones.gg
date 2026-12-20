@@ -322,8 +322,7 @@ local Knowledge = {
         Keywords = "playergui screengui gui interfaz pantalla",
         Description = "PlayerGui contiene las interfaces que ve el jugador local. ScreenGui se suele colocar dentro de PlayerGui para mostrar una interfaz en pantalla.",
         Source = "Conocimiento general de Roblox"
-    }
-    ,
+    },
     {
         Title = "¿Quién es Sanox?",
         Category = "Personas de MatrixHub",
