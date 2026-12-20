@@ -323,7 +323,29 @@ local Knowledge = {
         Description = "PlayerGui contiene las interfaces que ve el jugador local. ScreenGui se suele colocar dentro de PlayerGui para mostrar una interfaz en pantalla.",
         Source = "Conocimiento general de Roblox"
     }
-} 
+    ,
+    {
+        Title = "¿Quién es Sanox?",
+        Category = "Personas de MatrixHub",
+        Keywords = "sanox ghost quien es sanox quien es ghost creador matrixhub",
+        Description = "Sanox, también conocido como Ghost, es el creador de MatrixHub y una de las personas responsables de su desarrollo y evolución.",
+        Source = "Información proporcionada por el usuario"
+    },
+    {
+        Title = "¿Quién es Nexvyr?",
+        Category = "Personas de MatrixHub",
+        Keywords = "nexvyr nex quien es nex quien es nexvyr hablame de nex amigo sanox apoyo matrixhub",
+        Description = "Nexvyr, también conocido como Nex, es uno de los mejores amigos de Sanox y ha brindado apoyo y colaboración en el desarrollo de MatrixHub.",
+        Source = "Información proporcionada por el usuario"
+    },
+    {
+        Title = "¿Quién es Lesly?",
+        Category = "Personas de MatrixHub",
+        Keywords = "lesly quien es lesly hablame de lesly sanox amor vida",
+        Description = "Lesly es una persona muy especial para Sanox, a quien considera el amor de su vida.",
+        Source = "Información proporcionada por el usuario"
+    }
+}
 
 local GeneralKnowledge = {
     {Title = "¿Qué gas necesita la mayoría de los seres humanos para respirar?", Category = "Cultura general", Keywords = "oxigeno respirar aire pulmones ¿qué gas necesita la mayoría de los seres humanos para respirar?", Description = "Oxígeno.", Source = "Banco local de conocimiento: Ciencia"},
