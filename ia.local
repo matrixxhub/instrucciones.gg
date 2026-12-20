@@ -1907,12 +1907,27 @@ local function AddMessage(speaker, content)
         AutomaticSize = Enum.AutomaticSize.Y,
         Font = Enum.Font.SourceSans,
         Text = speaker .. ":\n" .. tostring(content),
-        TextColor3 = speaker == "Tú" and Color3.fromRGB(190, 220, 255) or Color3.fromRGB(235, 235, 235),
-        TextSize = 16,
+        TextColor3 = speaker == "Tú" and Color3.fromRGB(226, 205, 140) or Color3.fromRGB(214, 255, 236),
+        TextSize = 14,
+        BackgroundColor3 = speaker == "Tú" and Color3.fromRGB(34, 31, 20) or Color3.fromRGB(12, 36, 30),
+        BackgroundTransparency = 0.08,
+        Font = Enum.Font.RobotoMono,
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Top,
         LayoutOrder = UI.MessagesCreated
+    })
+    CreateObject("UICorner", message, {CornerRadius = UDim.new(0, 4)})
+    CreateObject("UIStroke", message, {
+        Color = speaker == "Tú" and Color3.fromRGB(150, 119, 52) or Color3.fromRGB(46, 204, 143),
+        Thickness = 1,
+        Transparency = 0.78
+    })
+    CreateObject("UIPadding", message, {
+        PaddingTop = UDim.new(0, 6),
+        PaddingBottom = UDim.new(0, 6),
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 8)
     })
     message:SetAttribute("MikaMessage", true)
     task.defer(function()
@@ -1948,12 +1963,102 @@ UI.Panel = CreateObject("Frame", UI.Screen, {
     Size = UDim2.fromOffset(520, 440),
     Visible = true,
     Active = true,
-    BackgroundColor3 = Color3.fromRGB(28, 28, 28),
-    BorderColor3 = Color3.fromRGB(85, 85, 85),
-    BorderSizePixel = 1
+    BackgroundColor3 = Color3.fromRGB(7, 18, 15),
+    BackgroundTransparency = 0.04,
+    BorderSizePixel = 0,
+    ClipsDescendants = true
+})
+
+CreateObject("UICorner", UI.Panel, {CornerRadius = UDim.new(0, 8)})
+CreateObject("UIStroke", UI.Panel, {
+    Color = Color3.fromRGB(46, 204, 143),
+    Thickness = 1.2,
+    Transparency = 0.22
+})
+CreateObject("UIGradient", UI.Panel, {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 27, 22)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 12, 11))
+    }),
+    Rotation = 90
 })
 
 UI.Scale = CreateObject("UIScale", UI.Panel, {Scale = 1})
+
+UI.Sound = CreateObject("Sound", UI.Screen, {
+    Name = "MikaReplySound",
+    SoundId = "rbxasset://sounds/electronicpingshort.wav",
+    Volume = 0.22,
+    PlaybackSpeed = 1.45,
+    Looped = false
+})
+
+local function PlayMikaSound()
+    if not UI.Sound or not UI.Sound.Parent then
+        return
+    end
+    UI.Sound:Stop()
+    UI.Sound.TimePosition = 0
+    UI.Sound:Play()
+end
+
+local MikaSprite = {
+    "................",
+    "......KKKK......",
+    "....KKKHKKKK....",
+    "...KKKKKKKKYK...",
+    "..KKKGKKKKKKKK..",
+    "..KKKKKKKHKKKK..",
+    "..KKSKKSSKKSKK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSSSSSSSSSK..",
+    "..KSSSSSSSSSSK..",
+    "..KSRSSSSSSRSK..",
+    "...GSSSSSSSSG...",
+    ".....KsSSsK.....",
+    "...DDDDYYDDDD...",
+    "..DDDDDGGDDDDD..",
+    "..DDDDDDDDDDDD.."
+}
+
+local MikaColors = {
+    K = Color3.fromRGB(14, 18, 17),
+    H = Color3.fromRGB(26, 64, 52),
+    G = Color3.fromRGB(46, 204, 143),
+    S = Color3.fromRGB(246, 221, 202),
+    s = Color3.fromRGB(222, 183, 160),
+    D = Color3.fromRGB(12, 36, 30),
+    Y = Color3.fromRGB(212, 175, 55),
+    B = Color3.fromRGB(10, 14, 13),
+    E = Color3.fromRGB(52, 235, 160),
+    e = Color3.fromRGB(22, 140, 92),
+    W = Color3.fromRGB(240, 255, 248),
+    R = Color3.fromRGB(240, 150, 140)
+}
+
+UI.Avatar = CreateObject("Frame", UI.Panel, {
+    Name = "MikaAvatar",
+    Position = UDim2.new(1, -58, 0, 4),
+    Size = UDim2.fromOffset(48, 48),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0
+})
+
+for rowIndex, rowText in ipairs(MikaSprite) do
+    for columnIndex = 1, #rowText do
+        local pixel = string.sub(rowText, columnIndex, columnIndex)
+        local pixelColor = MikaColors[pixel]
+        if pixelColor then
+            CreateObject("Frame", UI.Avatar, {
+                Name = "Pixel_" .. tostring(rowIndex) .. "_" .. tostring(columnIndex),
+                Position = UDim2.fromOffset((columnIndex - 1) * 3, (rowIndex - 1) * 3),
+                Size = UDim2.fromOffset(3, 3),
+                BackgroundColor3 = pixelColor,
+                BorderSizePixel = 0
+            })
+        end
+    end
+end
 local Camera = workspace.CurrentCamera
 if Camera then
     local function RefreshScale()
@@ -1966,44 +2071,52 @@ end
 
 UI.Header = CreateObject("TextLabel", UI.Panel, {
     Name = "Header",
-    Position = UDim2.fromOffset(8, 6),
-    Size = UDim2.new(1, -16, 0, 28),
+    Position = UDim2.fromOffset(14, 7),
+    Size = UDim2.new(1, -82, 0, 27),
     BackgroundTransparency = 1,
-    Font = Enum.Font.SourceSansBold,
-    Text = "Mika | Base local",
-    TextColor3 = Color3.fromRGB(245, 245, 245),
-    TextSize = 20,
+    Font = Enum.Font.RobotoMono,
+    Text = "MIKA // ASISTENTE",
+    TextColor3 = Color3.fromRGB(46, 204, 143),
+    TextSize = 18,
     TextXAlignment = Enum.TextXAlignment.Left
 })
 
 UI.Status = CreateObject("TextLabel", UI.Panel, {
     Name = "Status",
-    Position = UDim2.fromOffset(8, 34),
-    Size = UDim2.new(1, -16, 0, 20),
+    Position = UDim2.fromOffset(14, 34),
+    Size = UDim2.new(1, -86, 0, 17),
     BackgroundTransparency = 1,
-    Font = Enum.Font.SourceSans,
-    Text = "Sin APIs activas | " .. tostring(MikaLocalAI.GetKnowledgeCount()) .. " entradas locales",
-    TextColor3 = Color3.fromRGB(170, 170, 170),
-    TextSize = 14,
+    Font = Enum.Font.RobotoMono,
+    Text = "SISTEMA LOCAL | " .. tostring(MikaLocalAI.GetKnowledgeCount()) .. " DATOS",
+    TextColor3 = Color3.fromRGB(157, 190, 174),
+    TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left
 })
 
 UI.Messages = CreateObject("ScrollingFrame", UI.Panel, {
     Name = "Conversation",
-    Position = UDim2.fromOffset(8, 60),
-    Size = UDim2.new(1, -16, 1, -116),
-    BackgroundColor3 = Color3.fromRGB(19, 19, 19),
-    BorderColor3 = Color3.fromRGB(65, 65, 65),
-    BorderSizePixel = 1,
+    Position = UDim2.fromOffset(10, 62),
+    Size = UDim2.new(1, -20, 1, -120),
+    BackgroundColor3 = Color3.fromRGB(5, 13, 11),
+    BackgroundTransparency = 0.12,
+    BorderSizePixel = 0,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollBarThickness = 6,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = Color3.fromRGB(46, 204, 143),
     ScrollingDirection = Enum.ScrollingDirection.Y
+})
+
+CreateObject("UICorner", UI.Messages, {CornerRadius = UDim.new(0, 5)})
+CreateObject("UIStroke", UI.Messages, {
+    Color = Color3.fromRGB(26, 64, 52),
+    Thickness = 1,
+    Transparency = 0.3
 })
 
 UI.Layout = CreateObject("UIListLayout", UI.Messages, {
     SortOrder = Enum.SortOrder.LayoutOrder,
-    Padding = UDim.new(0, 8)
+    Padding = UDim.new(0, 6)
 })
 
 UI.Padding = CreateObject("UIPadding", UI.Messages, {
@@ -2015,30 +2128,45 @@ UI.Padding = CreateObject("UIPadding", UI.Messages, {
 
 UI.Input = CreateObject("TextBox", UI.Panel, {
     Name = "QuestionInput",
-    Position = UDim2.new(0, 8, 1, -46),
-    Size = UDim2.new(1, -104, 0, 38),
-    BackgroundColor3 = Color3.fromRGB(42, 42, 42),
-    BorderColor3 = Color3.fromRGB(90, 90, 90),
+    Position = UDim2.new(0, 10, 1, -48),
+    Size = UDim2.new(1, -112, 0, 38),
+    BackgroundColor3 = Color3.fromRGB(12, 30, 24),
+    BorderSizePixel = 0,
     ClearTextOnFocus = false,
-    Font = Enum.Font.SourceSans,
-    PlaceholderText = "Pregunta sobre MatrixHub, Roblox o Luau...",
+    Font = Enum.Font.RobotoMono,
+    PlaceholderText = "Escribe un mensaje para Mika...",
     Text = "",
-    TextColor3 = Color3.fromRGB(245, 245, 245),
-    PlaceholderColor3 = Color3.fromRGB(155, 155, 155),
-    TextSize = 16,
+    TextColor3 = Color3.fromRGB(214, 255, 236),
+    PlaceholderColor3 = Color3.fromRGB(119, 153, 137),
+    TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left
+})
+
+CreateObject("UICorner", UI.Input, {CornerRadius = UDim.new(0, 4)})
+CreateObject("UIStroke", UI.Input, {
+    Color = Color3.fromRGB(46, 204, 143),
+    Thickness = 1,
+    Transparency = 0.55
 })
 
 UI.Send = CreateObject("TextButton", UI.Panel, {
     Name = "Send",
-    Position = UDim2.new(1, -88, 1, -46),
-    Size = UDim2.fromOffset(80, 38),
-    BackgroundColor3 = Color3.fromRGB(55, 75, 65),
-    BorderColor3 = Color3.fromRGB(105, 125, 115),
-    Font = Enum.Font.SourceSansBold,
-    Text = "Enviar",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 16
+    Position = UDim2.new(1, -92, 1, -48),
+    Size = UDim2.fromOffset(82, 38),
+    BackgroundColor3 = Color3.fromRGB(26, 64, 52),
+    BorderSizePixel = 0,
+    AutoButtonColor = true,
+    Font = Enum.Font.RobotoMono,
+    Text = "ENVIAR",
+    TextColor3 = Color3.fromRGB(214, 255, 236),
+    TextSize = 12
+})
+
+CreateObject("UICorner", UI.Send, {CornerRadius = UDim.new(0, 4)})
+CreateObject("UIStroke", UI.Send, {
+    Color = Color3.fromRGB(46, 204, 143),
+    Thickness = 1,
+    Transparency = 0.3
 })
 
 local SubmitBusy = false
@@ -2053,6 +2181,7 @@ local function SubmitQuestion()
     local allowed, blockedMessage = MikaLocalAI.CheckInput(question)
     if not allowed then
         AddMessage("Mika", blockedMessage)
+        PlayMikaSound()
         UI.Input.Text = ""
         return
     end
@@ -2068,6 +2197,7 @@ local function SubmitQuestion()
         end)
         if pendingMessage and pendingMessage.Parent then
             pendingMessage.Text = "Mika:\n" .. tostring(answer)
+            PlayMikaSound()
         end
         SubmitBusy = false
     end)
