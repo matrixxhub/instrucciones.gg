@@ -1533,6 +1533,80 @@ function MikaLocalAI.Answer(question)
     return MATRIXHUB_NO_ANSWER
 end
 
+local MIKA_OPENAI_PROXY_URL = "https://YOUR-WORKER.workers.dev/ask"
+
+local function MikaOpenAIProvider(question, localResults)
+    if type(MIKA_OPENAI_PROXY_URL) ~= "string" or MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
+        return nil
+    end
+
+    local requestFunction = request or http_request or (syn and syn.request) or (http and http.request)
+    if type(requestFunction) ~= "function" then
+        return nil
+    end
+
+    local httpService = game:GetService("HttpService")
+    local context = {}
+    for index, result in ipairs(type(localResults) == "table" and localResults or {}) do
+        if index > 6 then
+            break
+        end
+        context[#context + 1] = {
+            title = tostring(result.Title or ""),
+            category = tostring(result.Category or ""),
+            description = tostring(result.Description or "")
+        }
+    end
+
+    local encoded
+    local okEncode, encodeResult = pcall(function()
+        return httpService:JSONEncode({
+            question = question,
+            context = context
+        })
+    end)
+    if not okEncode or type(encodeResult) ~= "string" then
+        return nil
+    end
+    encoded = encodeResult
+
+    local okRequest, response = pcall(requestFunction, {
+        Url = MIKA_OPENAI_PROXY_URL,
+        Method = "POST",
+        Headers = {
+            ["Content-Type"] = "application/json"
+        },
+        Body = encoded
+    })
+    if not okRequest or type(response) ~= "table" then
+        return nil
+    end
+
+    local status = tonumber(response.StatusCode or response.Status or 0)
+    local responseBody = response.Body or response.body
+    if status < 200 or status >= 300 or type(responseBody) ~= "string" then
+        return nil
+    end
+
+    local okDecode, decoded = pcall(function()
+        return httpService:JSONDecode(responseBody)
+    end)
+    if not okDecode or type(decoded) ~= "table" or type(decoded.text) ~= "string" then
+        return nil
+    end
+
+    local answer = decoded.text:gsub("^%s+", ""):gsub("%s+$", "")
+    if answer == "" then
+        return nil
+    end
+    return answer
+end
+
+MikaLocalAI.RegisterProvider("OpenAI", MikaOpenAIProvider)
+if not MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
+    MikaLocalAI.SetProvider("OpenAI", true)
+end
+
 function MikaLocalAI.GetHistory()
     local copy = {}
     for index, item in ipairs(History) do
