@@ -1511,6 +1511,66 @@ local MIKA_OPENAI_PROXY_URL = "https://matrix-hub-gateway.maticuentaparatiktok.w
 local MikaLastProviderError = "Aún no se ha realizado una petición."
 local MikaNoTimeout = false
 
+
+local MIKA_INPUT_POLICY_VERSION = 1
+
+local MIKA_BLOCKED_TERMS = {
+    profanity = {
+        "pendejo", "pendeja", "puto", "puta", "putas", "putos",
+        "mierda", "verga", "chingar", "chingada", "chingado",
+        "chingados", "chingadas", "pinche", "culero", "culera",
+        "imbecil", "idiota", "estupido", "estupida", "mamadas"
+    },
+    sexual = {
+        "sexo", "sexual", "sexuales", "pornografia", "porno",
+        "pornografico", "pornografica", "desnudos", "desnudez",
+        "masturbacion", "orgasmo", "fetiche", "genitales",
+        "pene", "vagina", "vulva", "nudes"
+    },
+    political = {
+        "politica", "politico", "politicos", "politicas",
+        "eleccion", "elecciones", "electoral", "candidato",
+        "candidata", "candidatos", "candidatas", "partido politico",
+        "partidos politicos", "campana electoral", "votar",
+        "votacion", "presidencial", "propaganda politica"
+    }
+}
+
+local function MikaFindBlockedCategory(question)
+    local normalized = " " .. Normalize(question) .. " "
+    for category, terms in pairs(MIKA_BLOCKED_TERMS) do
+        for _, term in ipairs(terms) do
+            local normalizedTerm = " " .. Normalize(term) .. " "
+            if normalized:find(normalizedTerm, 1, true) then
+                return category
+            end
+        end
+    end
+    return nil
+end
+
+local function MikaBlockedMessage(category)
+    if category == "profanity" then
+        return "No puedo enviar mensajes con insultos o malas palabras. Reformula tu pregunta."
+    elseif category == "sexual" then
+        return "No puedo enviar solicitudes de contenido sexual. Puedes reformular la pregunta con otro enfoque."
+    elseif category == "political" then
+        return "Mika no atiende solicitudes sobre política. Puedes preguntarme sobre otro tema."
+    end
+    return "No puedo enviar esa solicitud. Reformula tu pregunta."
+end
+
+function MikaLocalAI.CheckInput(question)
+    if type(question) ~= "string" then
+        return false, "La pregunta no es válida."
+    end
+    local category = MikaFindBlockedCategory(question)
+    if category then
+        return false, MikaBlockedMessage(category)
+    end
+    return true
+end
+
 function MikaLocalAI.Answer(question, onCountdown)
     if type(question) ~= "string" or Normalize(question) == "" then
         return "Escribe una pregunta."
@@ -1545,6 +1605,12 @@ function MikaLocalAI.Answer(question, onCountdown)
             return "API activada: Gemini. Tiempo de espera: " .. timeoutStatus .. ". Último estado: " .. tostring(MikaLastProviderError)
         end
         return "API desactivada. Mika está usando el modo local. Tiempo de espera: " .. timeoutStatus .. ". Último estado: " .. tostring(MikaLastProviderError)
+    end
+
+    local allowed, blockedMessage = MikaLocalAI.CheckInput(question)
+    if not allowed then
+        MikaLastProviderError = "Solicitud bloqueada por el filtro local."
+        return blockedMessage
     end
 
     local providerFailed = false
@@ -1658,7 +1724,7 @@ local function MikaOpenAIProvider(question, localResults, noTimeout)
     local encoded
     local okEncode, encodeResult = pcall(function()
         return httpService:JSONEncode({
-            question = question,
+            question = "Eres Mika, asistente virtual de MatrixHub. Tu función es responder preguntas, no ejecutar trabajos ni afirmar que modificaste archivos, juegos o cuentas. Puedes responder preguntas generales y explicar el contenido de MatrixHub usando el contexto disponible. Basa las respuestas sobre MatrixHub en el contexto y no inventes funciones. Si no sabes algo, dilo claramente. Responde en español, de forma natural y completa. Pregunta del usuario: " .. question,
             context = context,
             noTimeout = noTimeout == true
         })
@@ -1810,279 +1876,1211 @@ function MikaLocalAI.Connect(inputBox, sendButton, outputObject, onReply)
     }
 end
 
+
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
+
+local Mika = {}
+
+local Config = {
+	Unidades = 6,
+	UnidadEscritorio = 10,
+	UnidadMovil = 7,
+	Volumen = 0.2,
+	Sonidos = true,
+	Paseo = true,
+	IntervaloPaseo = { 30, 70 },
+	TiempoSueno = 150,
+	TiempoPanel = 20,
+	VelocidadTexto = 42,
+	MaxCaracteresBurbuja = 150,
+	AnchoBurbuja = 200,
+	AnchoPanel = 230,
+	AltoPanel = 164,
+	ExpresionAutomatica = true,
+	Margen = 8,
+	Orden = 60,
+}
+Mika.Config = Config
+
+local evEnviado = Instance.new("BindableEvent")
+local evTocada = Instance.new("BindableEvent")
+Mika.Enviado = evEnviado.Event
+Mika.Tocada = evTocada.Event
+
+local GRID = 16
+local PAD = 6
+
+local PALETA = {
+	K = Color3.fromRGB(14, 18, 17),
+	H = Color3.fromRGB(26, 64, 52),
+	G = Color3.fromRGB(46, 204, 143),
+	S = Color3.fromRGB(246, 221, 202),
+	s = Color3.fromRGB(222, 183, 160),
+	D = Color3.fromRGB(12, 36, 30),
+	Y = Color3.fromRGB(212, 175, 55),
+	B = Color3.fromRGB(10, 14, 13),
+	E = Color3.fromRGB(52, 235, 160),
+	e = Color3.fromRGB(22, 140, 92),
+	W = Color3.fromRGB(240, 255, 248),
+	R = Color3.fromRGB(240, 150, 140),
+	M = Color3.fromRGB(122, 44, 58),
+	m = Color3.fromRGB(190, 108, 112),
+	T = Color3.fromRGB(236, 120, 130),
+}
+local COLOR_BRILLO = Color3.fromRGB(120, 255, 200)
+local COLOR_FONDO = Color3.fromRGB(7, 18, 15)
+local COLOR_ESMERALDA = Color3.fromRGB(46, 204, 143)
+local COLOR_ORO = Color3.fromRGB(212, 175, 55)
+local COLOR_TEXTO = Color3.fromRGB(214, 255, 236)
+local COLOR_USUARIO = Color3.fromRGB(226, 205, 140)
+
+local BASE = {
+	"................",
+	"......KKKK......",
+	"....KKKHKKKK....",
+	"...KKKKKKKKYK...",
+	"..KKKGKKKKKKKK..",
+	"..KKKKKKKHKKKK..",
+	"..KKSKKSSKKSKK..",
+	"..KSSSSSSSSSSK..",
+	"..KSSSSSSSSSSK..",
+	"..KSSSSSSSSSSK..",
+	"..KSRSSSSSSRSK..",
+	"...GSSSSSSSSG...",
+	".....KsSSsK.....",
+	"...DDDDYYDDDD...",
+	"..DDDDDGGDDDDD..",
+	"..DDDDDDDDDDDD..",
+}
+
+local OJOS = {
+	{ 8, 5, "BB" }, { 9, 5, "WE" }, { 10, 5, "ee" },
+	{ 8, 9, "BB" }, { 9, 9, "WE" }, { 10, 9, "ee" },
+}
+local PARPADEO = { { 9, 5, "BB" }, { 9, 9, "BB" } }
+local BOCA_HABLA = {
+	{ { 11, 6, "mmm" } },
+	{ { 10, 6, "MMM" }, { 11, 6, "TTT" }, { 12, 7, "MM" } },
+	{ { 11, 6, "MMM" } },
+}
+local PATRON_HABLA = { 1, 2, 3, 2, 1, 3, 2, 3 }
+
+local EXPRESIONES = {
+	neutral = { ojos = OJOS, boca = { { 11, 7, "mm" } }, parpadeo = true },
+	feliz = {
+		ojos = { { 9, 5, "B" }, { 10, 4, "B.B" }, { 9, 10, "B" }, { 10, 9, "B.B" } },
+		boca = { { 11, 6, "MMMM" } },
+		extra = { { 11, 4, "R" }, { 11, 11, "R" } },
+	},
+	pensando = {
+		ojos = { { 8, 5, "BB" }, { 9, 5, "eE" }, { 10, 5, "ee" }, { 8, 9, "BB" }, { 9, 9, "eE" }, { 10, 9, "ee" } },
+		boca = { { 11, 8, "m" } },
+		parpadeo = true,
+	},
+	sorprendida = {
+		ojos = {
+			{ 7, 5, "BB" }, { 8, 5, "WE" }, { 9, 5, "EE" }, { 10, 5, "ee" },
+			{ 7, 9, "BB" }, { 8, 9, "WE" }, { 9, 9, "EE" }, { 10, 9, "ee" },
+		},
+		boca = { { 10, 7, "MM" }, { 11, 7, "MM" } },
+	},
+	dormida = {
+		ojos = { { 9, 5, "BB" }, { 9, 9, "BB" } },
+		boca = { { 11, 8, "m" } },
+		extra = { { 1, 13, "GGG" }, { 2, 14, "G" }, { 3, 13, "GGG" } },
+		habla = false,
+	},
+	molesta = {
+		cejas = { { 7, 5, "B" }, { 8, 6, "B" }, { 8, 9, "B" }, { 7, 10, "B" } },
+		ojos = { { 9, 5, "EE" }, { 10, 5, "ee" }, { 9, 9, "EE" }, { 10, 9, "ee" } },
+		boca = { { 11, 7, "MM" } },
+		parpadeo = true,
+	},
+	confundida = {
+		ojos = { { 8, 5, "BB" }, { 9, 5, "WE" }, { 10, 5, "ee" }, { 9, 9, "BB" } },
+		boca = { { 10, 7, "M" }, { 11, 6, "M" }, { 11, 8, "M" } },
+		extra = { { 1, 13, "GGG" }, { 2, 15, "G" }, { 3, 14, "G" }, { 5, 14, "G" } },
+	},
+	hablando = { ojos = OJOS, bocaFrames = BOCA_HABLA, parpadeo = true },
+}
+
+local SONIDOS = {
+	inicio = { ids = { "rbxasset://sounds/electronicpingshort.wav" }, pitch = { 1.5, 1.9 }, escala = 0.7, espera = 0.6 },
+	fin = { ids = { "rbxasset://sounds/electronicpingshort.wav", "rbxasset://sounds/switch.wav" }, pitch = { 0.85, 1.05 }, escala = 0.6, espera = 0.6 },
+	toque = { ids = { "rbxasset://sounds/button.wav", "rbxasset://sounds/clickfast.wav" }, pitch = { 1.2, 1.55 }, escala = 0.8, espera = 0.25 },
+	expresion = { ids = { "rbxasset://sounds/switch.wav" }, pitch = { 1.9, 2.4 }, escala = 0.4, espera = 1.2 },
+	letra = { ids = { "rbxasset://sounds/electronicpingshort.wav" }, pitch = { 1.8, 2.15 }, escala = 0.16, espera = 0 },
+}
+
+local estado = {
+	expresion = "neutral",
+	hablando = false,
+	pensando = false,
+	pensandoHasta = 0,
+	sucio = true,
+	cerrado = false,
+	frame = 1,
+	salto = -10,
+	parpadeoHasta = 0,
+	proxParpadeo = os.clock() + 3,
+	proxGlitch = os.clock() + 9,
+	glitchHasta = 0,
+	ultimaAccion = os.clock(),
+}
+
+local iniciado = false
+local ps, tamSprite, tamHit = 3, 48, 48
+local token, idDecir, idMov, ultimoSonido, ultimaPanel = 0, 0, 0, 0, 0
+local filaBrillo = 0
+local proxPaseo = 0
+local moviendo, panelAbierto, burbujaVisible = false, false, false
+local ocultarEn, escribiendo, arrastre, tweenMov = nil, nil, nil, nil
+local gui, capa, contenedor, marco, lienzo
+local burbuja, etiquetaB, escalaB
+local panel, escalaP, logFrame, caja, botonSon
+local paramsTexto
+local pixeles, actual, puntos, entradas = {}, {}, {}, {}
+local conexiones = {}
+local ordenLog = 0
+
+local function nuevo(clase, props, padre)
+	local o = Instance.new(clase)
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = padre
+	return o
+end
+
+local function azar(r)
+	return r[1] + math.random() * (r[2] - r[1])
+end
+
+local function sonar(tipo)
+	if not Config.Sonidos or Config.Volumen <= 0 then
+		return
+	end
+	local def = SONIDOS[tipo]
+	if not def or not def.sonido then
+		return
+	end
+	local t = os.clock()
+	if t - def.ultimo < def.espera or (tipo ~= "letra" and t - ultimoSonido < 0.08) then
+		return
+	end
+	def.ultimo, ultimoSonido = t, t
+	local s = def.sonido
+	local id = def.ids[math.random(#def.ids)]
+	if s.SoundId ~= id then
+		s.SoundId = id
+	end
+	s.Volume = Config.Volumen * def.escala
+	s.PlaybackSpeed = azar(def.pitch)
+	s:Stop()
+	s:Play()
+end
+
+local function fijar(nombre, duracion, silencioso)
+	if not EXPRESIONES[nombre] then
+		return
+	end
+	token += 1
+	local mio = token
+	if estado.expresion ~= nombre then
+		estado.expresion = nombre
+		estado.sucio = true
+		estado.salto = os.clock()
+		if not silencioso then
+			sonar("expresion")
+		end
+	end
+	if duracion then
+		task.delay(duracion, function()
+			if token == mio and iniciado then
+				fijar("neutral")
+			end
+		end)
+	end
+end
+
+local function actividad()
+	estado.ultimaAccion = os.clock()
+	if estado.expresion == "dormida" then
+		fijar("sorprendida", 1.1)
+	end
+end
+
+local function componer(nombre, cerrado, frame, habla)
+	local def = EXPRESIONES[nombre] or EXPRESIONES.neutral
+	local rejilla = {}
+	for f = 1, GRID do
+		local fila = {}
+		local linea = BASE[f]
+		for c = 1, GRID do
+			local ch = string.sub(linea, c, c)
+			if ch ~= "." then
+				fila[c] = ch
+			end
+		end
+		rejilla[f] = fila
+	end
+	local function estampar(lista)
+		if not lista then
+			return
+		end
+		for _, s in ipairs(lista) do
+			local fila, col, txt = s[1] + 1, s[2] + 1, s[3]
+			for i = 1, #txt do
+				local ch = string.sub(txt, i, i)
+				if ch ~= "." and rejilla[fila] and col + i - 1 <= GRID then
+					rejilla[fila][col + i - 1] = ch
+				end
+			end
+		end
+	end
+	estampar(def.cejas)
+	estampar((cerrado and def.parpadeo) and PARPADEO or def.ojos)
+	estampar(def.extra)
+	if def.bocaFrames then
+		estampar(def.bocaFrames[frame])
+	elseif habla and def.habla ~= false then
+		estampar(BOCA_HABLA[frame])
+	else
+		estampar(def.boca)
+	end
+	return rejilla
+end
+
+local function colorDe(k, f)
+	if f == filaBrillo then
+		return PALETA[k]:Lerp(COLOR_BRILLO, 0.4)
+	end
+	return PALETA[k]
+end
+
+local function dibujar(rejilla)
+	for f = 1, GRID do
+		for c = 1, GRID do
+			local k = rejilla[f][c]
+			if actual[f][c] ~= k then
+				actual[f][c] = k
+				local p = pixeles[f][c]
+				if k then
+					p.BackgroundColor3 = colorDe(k, f)
+					p.BackgroundTransparency = 0
+				else
+					p.BackgroundTransparency = 1
+				end
+			end
+		end
+	end
+end
+
+local function aplicarBrillo(nueva)
+	if nueva == filaBrillo then
+		return
+	end
+	local previa = filaBrillo
+	filaBrillo = nueva
+	for _, f in ipairs({ previa, nueva }) do
+		if f >= 1 and f <= GRID then
+			for c = 1, GRID do
+				local k = actual[f][c]
+				if k then
+					pixeles[f][c].BackgroundColor3 = colorDe(k, f)
+				end
+			end
+		end
+	end
+end
+
+local function limites()
+	local tam = capa.AbsoluteSize
+	local mn = Vector2.new(Config.Margen, Config.Margen)
+	local mx = Vector2.new(
+		math.max(Config.Margen, tam.X - tamHit - Config.Margen),
+		math.max(Config.Margen, tam.Y - tamHit - Config.Margen)
+	)
+	return mn, mx
+end
+
+local function acotar(v)
+	local mn, mx = limites()
+	return Vector2.new(math.clamp(v.X, mn.X, mx.X), math.clamp(v.Y, mn.Y, mx.Y))
+end
+
+local function posActual()
+	local p = contenedor.Position
+	return Vector2.new(p.X.Offset, p.Y.Offset)
+end
+
+local function moverA(destino, dur)
+	if tweenMov then
+		tweenMov:Cancel()
+	end
+	idMov += 1
+	local mio = idMov
+	if dur <= 0 then
+		moviendo = false
+		contenedor.Position = UDim2.fromOffset(destino.X, destino.Y)
+		return
+	end
+	moviendo = true
+	tweenMov = TweenService:Create(
+		contenedor,
+		TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{ Position = UDim2.fromOffset(destino.X, destino.Y) }
+	)
+	tweenMov.Completed:Connect(function()
+		if idMov == mio then
+			moviendo = false
+		end
+	end)
+	tweenMov:Play()
+end
+
+local function ubicar(m)
+	local tam = capa.AbsoluteSize
+	local p = posActual()
+	local w, h = m.Size.X.Offset, m.Size.Y.Offset
+	local cx = p.X + tamHit / 2
+	local arriba = p.Y - h - 6 >= Config.Margen
+	local ny = arriba and (p.Y - h - 6) or (p.Y + tamHit + 6)
+	local nx = (cx < tam.X / 2) and p.X or (p.X + tamHit - w)
+	nx = math.clamp(nx, Config.Margen, math.max(Config.Margen, tam.X - w - Config.Margen))
+	ny = math.clamp(ny, Config.Margen, math.max(Config.Margen, tam.Y - h - Config.Margen))
+	m.Position = UDim2.fromOffset(nx, ny)
+end
+
+local function transicion(m, escala, entrar)
+	if entrar then
+		m.Visible = true
+		escala.Scale = 0.92
+		TweenService:Create(m, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
+		TweenService:Create(escala, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	else
+		local tw = TweenService:Create(m, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
+		tw.Completed:Connect(function(est)
+			if est == Enum.PlaybackState.Completed and m.GroupTransparency >= 1 then
+				m.Visible = false
+			end
+		end)
+		tw:Play()
+	end
+end
+
+local function ocultarBurbuja()
+	ocultarEn = nil
+	if burbujaVisible then
+		burbujaVisible = false
+		transicion(burbuja, escalaB, false)
+	end
+end
+
+local function actualizarBotonSon()
+	if botonSon then
+		botonSon.Text = Config.Sonidos and "SON" or "MUDO"
+		botonSon.TextColor3 = Config.Sonidos and COLOR_ESMERALDA or Color3.fromRGB(140, 150, 146)
+	end
+end
+
+local function agregarLog(esUsuario, texto, animar)
+	if not logFrame then
+		return
+	end
+	ordenLog += 1
+	local l = nuevo("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -6, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = Enum.Font.RobotoMono,
+		TextSize = 12,
+		TextColor3 = esUsuario and COLOR_USUARIO or COLOR_TEXTO,
+		Text = (esUsuario and "> " or "") .. texto,
+		MaxVisibleGraphemes = animar and 0 or -1,
+		LayoutOrder = ordenLog,
+	}, logFrame)
+	table.insert(entradas, l)
+	if #entradas > 30 then
+		table.remove(entradas, 1):Destroy()
+	end
+	ultimaPanel = os.clock()
+	task.defer(function()
+		if logFrame then
+			logFrame.CanvasPosition = Vector2.new(0, 1e6)
+		end
+	end)
+	return l
+end
+
+local function abrirPanel()
+	if panelAbierto then
+		return
+	end
+	panelAbierto = true
+	ultimaPanel = os.clock()
+	ocultarBurbuja()
+	local tam = capa.AbsoluteSize
+	panel.Size = UDim2.fromOffset(math.min(Config.AnchoPanel, tam.X - Config.Margen * 2), Config.AltoPanel)
+	ubicar(panel)
+	transicion(panel, escalaP, true)
+	task.defer(function()
+		logFrame.CanvasPosition = Vector2.new(0, 1e6)
+	end)
+end
+
+local function cerrarPanel()
+	if not panelAbierto then
+		return
+	end
+	panelAbierto = false
+	if caja:IsFocused() then
+		caja:ReleaseFocus()
+	end
+	transicion(panel, escalaP, false)
+end
+
+local function alTocar()
+	actividad()
+	sonar("toque")
+	estado.salto = os.clock()
+	evTocada:Fire()
+	if not estado.hablando and not estado.pensando then
+		fijar(math.random() < 0.65 and "feliz" or "sorprendida", 1.4)
+	end
+	if panelAbierto then
+		cerrarPanel()
+	else
+		abrirPanel()
+	end
+end
+
+local function deducir(texto)
+	if string.find(texto, "!", 1, true) then
+		return "feliz"
+	end
+	if string.find(texto, "...", 1, true) or string.find(texto, "…", 1, true) then
+		return "pensando"
+	end
+	return nil
+end
+
+local function terminarTexto()
+	local e = escribiendo
+	escribiendo = nil
+	estado.hablando = false
+	estado.sucio = true
+	sonar("fin")
+	if e and e.etiqueta then
+		e.etiqueta.MaxVisibleGraphemes = -1
+		ocultarEn = os.clock() + math.clamp(2.2 + e.total / 16, 3, 9)
+	end
+end
+
+local function mostrarBurbuja(visible, id, total)
+	local maxW = math.min(Config.AnchoBurbuja, capa.AbsoluteSize.X - Config.Margen * 2)
+	local interior = maxW - PAD * 2
+	paramsTexto.Text = visible
+	paramsTexto.Width = interior
+	local ok, tam = pcall(TextService.GetTextBoundsAsync, TextService, paramsTexto)
+	if id ~= idDecir then
+		return
+	end
+	if not ok or typeof(tam) ~= "Vector2" then
+		tam = Vector2.new(interior, 15 * math.ceil(#visible / 22))
+	end
+	local w = math.min(interior, math.ceil(tam.X) + 3)
+	local h = math.ceil(tam.Y) + 2
+	etiquetaB.Text = visible
+	etiquetaB.MaxVisibleGraphemes = 0
+	etiquetaB.Size = UDim2.fromOffset(w, h)
+	burbuja.Size = UDim2.fromOffset(w + PAD * 2, h + PAD * 2)
+	ubicar(burbuja)
+	if not burbujaVisible then
+		burbujaVisible = true
+		transicion(burbuja, escalaB, true)
+	end
+	escribiendo = { etiqueta = etiquetaB, n = 0, mostrados = 0, total = total }
+end
+
+local function pasear()
+	local mn, mx = limites()
+	local x = (math.random() < 0.5) and mn.X or mx.X
+	local y = mn.Y + (mx.Y - mn.Y) * (0.2 + math.random() * 0.5)
+	local destino = Vector2.new(x, y)
+	local d = (destino - posActual()).Magnitude
+	if d > 40 then
+		moverA(destino, math.clamp(d / 70, 1.2, 3.5))
+	end
+end
+
+local function puedePasear()
+	return not arrastre
+		and not panelAbierto
+		and not burbujaVisible
+		and not estado.hablando
+		and not estado.pensando
+		and estado.expresion ~= "dormida"
+		and not caja:IsFocused()
+end
+
+local function actualizar(dt)
+	local t = os.clock()
+
+	if not estado.hablando and not estado.pensando and estado.expresion ~= "dormida"
+		and t - estado.ultimaAccion > Config.TiempoSueno then
+		fijar("dormida", nil, true)
+	end
+
+	if estado.pensando and t > estado.pensandoHasta then
+		Mika.Pensando(false)
+	end
+
+	local def = EXPRESIONES[estado.expresion]
+	local cerrado = false
+	if def.parpadeo then
+		if t >= estado.proxParpadeo then
+			estado.parpadeoHasta = t + 0.12
+			estado.proxParpadeo = t + 2.5 + math.random() * 3.5
+		end
+		cerrado = t < estado.parpadeoHasta
+	end
+
+	local anima = def.bocaFrames ~= nil or (estado.hablando and def.habla ~= false)
+	local frame = anima and PATRON_HABLA[(math.floor(t * 9) % #PATRON_HABLA) + 1] or 1
+	if cerrado ~= estado.cerrado or frame ~= estado.frame or estado.sucio then
+		estado.cerrado, estado.frame, estado.sucio = cerrado, frame, false
+		dibujar(componer(estado.expresion, cerrado, frame, estado.hablando))
+	end
+
+	aplicarBrillo(math.floor(t * 9) % (GRID + 10) + 1)
+
+	if t > estado.proxGlitch then
+		estado.glitchHasta = t + 0.07
+		estado.proxGlitch = t + 8 + math.random() * 10
+	end
+	if moviendo and t - estado.salto > 0.45 then
+		estado.salto = t
+	end
+	local amp = math.max(1, math.floor(ps / 2))
+	local vel = estado.expresion == "dormida" and 1.1 or 2.3
+	local resp = -math.floor((math.sin(t * vel) * 0.5 + 0.5) * amp + 0.5)
+	local salto = 0
+	local ds = t - estado.salto
+	if ds < 0.2 then
+		salto = -math.floor(math.sin(ds / 0.2 * math.pi) * ps + 0.5)
+	end
+	local gx = (t < estado.glitchHasta) and ps or 0
+	lienzo.Position = UDim2.fromOffset(gx, resp + salto)
+
+	for i, p in ipairs(puntos) do
+		p.Visible = estado.pensando
+		if estado.pensando then
+			p.BackgroundTransparency = 0.8 - 0.65 * (0.5 + 0.5 * math.sin(t * 7 - i * 1.1))
+		end
+	end
+
+	if escribiendo then
+		escribiendo.n += dt * Config.VelocidadTexto
+		local n = math.floor(escribiendo.n)
+		if n > escribiendo.mostrados then
+			for _ = escribiendo.mostrados + 1, n do
+				sonar("letra")
+			end
+		end
+		if n ~= escribiendo.mostrados then
+			escribiendo.mostrados = n
+			if escribiendo.etiqueta then
+				escribiendo.etiqueta.MaxVisibleGraphemes = n
+			end
+		end
+		if n >= escribiendo.total then
+			terminarTexto()
+		end
+	end
+
+	if burbujaVisible then
+		ubicar(burbuja)
+		if ocultarEn and t >= ocultarEn then
+			ocultarBurbuja()
+		end
+	end
+	if panelAbierto then
+		ubicar(panel)
+		if not caja:IsFocused() and t - ultimaPanel > Config.TiempoPanel then
+			cerrarPanel()
+		end
+	end
+
+	if Config.Paseo and t >= proxPaseo then
+		proxPaseo = t + azar(Config.IntervaloPaseo)
+		if puedePasear() then
+			pasear()
+		end
+	end
+end
+
+local function asegurar()
+	if not iniciado then
+		Mika.Iniciar()
+	end
+end
+
+function Mika.Iniciar()
+	if iniciado then
+		return Mika
+	end
+	iniciado = true
+
+	local jugador = Players.LocalPlayer
+	local esMovil = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local unidad = esMovil and Config.UnidadMovil or Config.UnidadEscritorio
+	ps = math.max(2, math.floor(Config.Unidades * unidad / GRID + 0.5))
+	tamSprite = ps * GRID
+	tamHit = math.max(tamSprite, 44)
+
+	local playerGui = jugador:WaitForChild("PlayerGui")
+	local anteriorLegacy = playerGui:FindFirstChild("MikaLocalAI_Base")
+	if anteriorLegacy then
+		anteriorLegacy:Destroy()
+	end
+	local anterior = playerGui:FindFirstChild("MikaVisual")
+	if anterior then
+		anterior:Destroy()
+	end
+	gui = nuevo("ScreenGui", {
+		Name = "MikaVisual",
+		ResetOnSpawn = false,
+		DisplayOrder = Config.Orden,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, jugador:WaitForChild("PlayerGui"))
+	Mika.Gui = gui
+
+	capa = nuevo("Frame", { Name = "Capa", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
+
+	for tipo, def in pairs(SONIDOS) do
+		def.sonido = nuevo("Sound", { Name = tipo, Volume = 0 }, gui)
+		def.ultimo = 0
+	end
+
+	contenedor = nuevo("Frame", {
+		Name = "Mika",
+		Size = UDim2.fromOffset(tamHit, tamHit),
+		BackgroundTransparency = 1,
+		Active = true,
+		Visible = false,
+		ZIndex = 2,
+	}, capa)
+
+	marco = nuevo("Frame", {
+		Size = UDim2.fromOffset(tamSprite, tamSprite),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundTransparency = 1,
+	}, contenedor)
+
+	lienzo = nuevo("Frame", {
+		Size = UDim2.fromOffset(tamSprite, tamSprite),
+		BackgroundTransparency = 1,
+	}, marco)
+
+	for f = 1, GRID do
+		pixeles[f], actual[f] = {}, {}
+		for c = 1, GRID do
+			pixeles[f][c] = nuevo("Frame", {
+				Size = UDim2.fromOffset(ps, ps),
+				Position = UDim2.fromOffset((c - 1) * ps, (f - 1) * ps),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+			}, lienzo)
+		end
+	end
+
+	local dot = math.max(1, math.floor(ps * 2 / 3))
+	local sep = math.max(1, ps - dot)
+	for i = 1, 3 do
+		puntos[i] = nuevo("Frame", {
+			Size = UDim2.fromOffset(dot, dot),
+			Position = UDim2.fromOffset(13 * ps + (i - 1) * (dot + sep), 2 * ps),
+			BackgroundColor3 = COLOR_ESMERALDA,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 3,
+		}, marco)
+	end
+
+	paramsTexto = Instance.new("GetTextBoundsParams")
+	paramsTexto.Font = Font.fromEnum(Enum.Font.RobotoMono)
+	paramsTexto.Size = 12
+
+	burbuja = nuevo("CanvasGroup", {
+		Name = "Burbuja",
+		BackgroundColor3 = COLOR_FONDO,
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		Visible = false,
+		ZIndex = 10,
+	}, capa)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 3) }, burbuja)
+	nuevo("UIStroke", { Color = COLOR_ESMERALDA, Thickness = 1, Transparency = 0.35 }, burbuja)
+	escalaB = nuevo("UIScale", {}, burbuja)
+	nuevo("Frame", {
+		Size = UDim2.new(1, -8, 0, 1),
+		Position = UDim2.fromOffset(4, 0),
+		BackgroundColor3 = COLOR_ORO,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+	}, burbuja)
+	etiquetaB = nuevo("TextLabel", {
+		Position = UDim2.fromOffset(PAD, PAD),
+		BackgroundTransparency = 1,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = Enum.Font.RobotoMono,
+		TextSize = 12,
+		TextColor3 = COLOR_TEXTO,
+		Text = "",
+	}, burbuja)
+
+	panel = nuevo("CanvasGroup", {
+		Name = "Panel",
+		Size = UDim2.fromOffset(Config.AnchoPanel, Config.AltoPanel),
+		BackgroundColor3 = COLOR_FONDO,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		Visible = false,
+		ZIndex = 12,
+	}, capa)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 3) }, panel)
+	nuevo("UIStroke", { Color = COLOR_ESMERALDA, Thickness = 1, Transparency = 0.35 }, panel)
+	escalaP = nuevo("UIScale", {}, panel)
+	nuevo("Frame", {
+		Size = UDim2.new(1, -8, 0, 1),
+		Position = UDim2.fromOffset(4, 0),
+		BackgroundColor3 = COLOR_ORO,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+	}, panel)
+	nuevo("TextLabel", {
+		Text = "MIKA",
+		Font = Enum.Font.RobotoMono,
+		TextSize = 11,
+		TextColor3 = COLOR_ESMERALDA,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(8, 3),
+		Size = UDim2.fromOffset(60, 14),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, panel)
+	botonSon = nuevo("TextButton", {
+		Font = Enum.Font.RobotoMono,
+		TextSize = 10,
+		Text = "",
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -24, 0, 3),
+		Size = UDim2.fromOffset(36, 14),
+	}, panel)
+	local botonCerrar = nuevo("TextButton", {
+		Font = Enum.Font.RobotoMono,
+		TextSize = 11,
+		Text = "X",
+		TextColor3 = COLOR_TEXTO,
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 3),
+		Size = UDim2.fromOffset(16, 14),
+	}, panel)
+
+	logFrame = nuevo("ScrollingFrame", {
+		Position = UDim2.fromOffset(4, 20),
+		Size = UDim2.new(1, -8, 1, -52),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = COLOR_ESMERALDA,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+	}, panel)
+	nuevo("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, logFrame)
+
+	caja = nuevo("TextBox", {
+		Position = UDim2.new(0, 4, 1, -28),
+		Size = UDim2.new(1, -34, 0, 24),
+		BackgroundColor3 = Color3.fromRGB(14, 34, 28),
+		BorderSizePixel = 0,
+		PlaceholderText = "Escribe a Mika...",
+		PlaceholderColor3 = Color3.fromRGB(110, 150, 135),
+		Text = "",
+		TextColor3 = COLOR_TEXTO,
+		Font = Enum.Font.RobotoMono,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		ClipsDescendants = true,
+	}, panel)
+	nuevo("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, caja)
+	local botonEnviar = nuevo("TextButton", {
+		Position = UDim2.new(1, -26, 1, -28),
+		Size = UDim2.fromOffset(22, 24),
+		BackgroundColor3 = Color3.fromRGB(18, 70, 52),
+		BorderSizePixel = 0,
+		Text = ">",
+		TextColor3 = COLOR_TEXTO,
+		Font = Enum.Font.RobotoMono,
+		TextSize = 13,
+		AutoButtonColor = true,
+	}, panel)
+
+	local function enviar()
+		local texto = string.match(caja.Text, "^%s*(.-)%s*$")
+		if texto == "" then
+			return
+		end
+		caja.Text = ""
+		Mika.AgregarUsuario(texto)
+		evEnviado:Fire(texto)
+	end
+
+	table.insert(conexiones, caja.FocusLost:Connect(function(enter)
+		if enter then
+			enviar()
+		end
+	end))
+	table.insert(conexiones, caja:GetPropertyChangedSignal("Text"):Connect(function()
+		ultimaPanel = os.clock()
+		estado.ultimaAccion = os.clock()
+	end))
+	table.insert(conexiones, botonEnviar.Activated:Connect(function()
+		enviar()
+		caja:CaptureFocus()
+	end))
+	table.insert(conexiones, botonCerrar.Activated:Connect(cerrarPanel))
+	table.insert(conexiones, botonSon.Activated:Connect(function()
+		Mika.Silenciar(Config.Sonidos)
+		sonar("toque")
+	end))
+	actualizarBotonSon()
+
+	table.insert(conexiones, contenedor.InputBegan:Connect(function(input)
+		local tipo = input.UserInputType
+		if tipo ~= Enum.UserInputType.MouseButton1 and tipo ~= Enum.UserInputType.Touch then
+			return
+		end
+		if tweenMov then
+			tweenMov:Cancel()
+		end
+		moviendo = false
+		idMov += 1
+		arrastre = { input = input, inicio = input.Position, origen = posActual(), movido = false }
+	end))
+
+	table.insert(conexiones, UserInputService.InputChanged:Connect(function(input)
+		if not arrastre then
+			return
+		end
+		if input ~= arrastre.input and input.UserInputType ~= Enum.UserInputType.MouseMovement then
+			return
+		end
+		local d = Vector2.new(input.Position.X - arrastre.inicio.X, input.Position.Y - arrastre.inicio.Y)
+		if not arrastre.movido and d.Magnitude < 6 then
+			return
+		end
+		arrastre.movido = true
+		local p = acotar(arrastre.origen + d)
+		contenedor.Position = UDim2.fromOffset(p.X, p.Y)
+	end))
+
+	table.insert(conexiones, UserInputService.InputEnded:Connect(function(input)
+		if not arrastre then
+			return
+		end
+		local a = arrastre
+		local mismo = input == a.input
+			or (input.UserInputType == Enum.UserInputType.MouseButton1
+				and a.input.UserInputType == Enum.UserInputType.MouseButton1)
+		if not mismo then
+			return
+		end
+		arrastre = nil
+		if a.movido then
+			local p = posActual()
+			local mn, mx = limites()
+			local x = (p.X + tamHit / 2 < capa.AbsoluteSize.X / 2) and mn.X or mx.X
+			moverA(Vector2.new(x, p.Y), 0.22)
+			estado.salto = os.clock()
+			actividad()
+		else
+			alTocar()
+		end
+	end))
+
+	table.insert(conexiones, capa:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if contenedor.Visible then
+			moverA(acotar(posActual()), 0)
+		end
+	end))
+
+	table.insert(conexiones, RunService.Heartbeat:Connect(actualizar))
+
+	proxPaseo = os.clock() + azar(Config.IntervaloPaseo)
+	task.spawn(function()
+		local intentos = 0
+		while capa.AbsoluteSize.X < 10 and intentos < 80 do
+			task.wait(0.05)
+			intentos += 1
+		end
+		local mn, mx = limites()
+		contenedor.Position = UDim2.fromOffset(mx.X, mn.Y + (mx.Y - mn.Y) * 0.4)
+		contenedor.Visible = true
+	end)
+
+	return Mika
+end
+
+function Mika.Expresion(nombre, duracion)
+	asegurar()
+	actividad()
+	fijar(nombre, duracion)
+end
+
+function Mika.Pensando(activo)
+	asegurar()
+	if activo then
+		actividad()
+		idDecir += 1
+		escribiendo = nil
+		estado.hablando = false
+		ocultarBurbuja()
+		estado.pensando = true
+		estado.pensandoHasta = os.clock() + 60
+		fijar("pensando")
+	else
+		estado.pensando = false
+		if estado.expresion == "pensando" then
+			fijar("neutral")
+		end
+	end
+end
+
+function Mika.Decir(texto, expresion)
+	asegurar()
+	texto = tostring(texto or "")
+	if texto == "" then
+		return
+	end
+	actividad()
+	estado.pensando = false
+	idDecir += 1
+	local id = idDecir
+	escribiendo = nil
+	ocultarEn = nil
+
+	local largo = utf8.len(texto) or #texto
+	local dur = math.clamp(largo / Config.VelocidadTexto + 2.5, 3, 12)
+	local nombre = expresion
+	if not nombre and Config.ExpresionAutomatica then
+		nombre = deducir(texto)
+	end
+	if nombre and EXPRESIONES[nombre] then
+		fijar(nombre, dur)
+	elseif estado.expresion == "pensando" or estado.expresion == "dormida" or estado.expresion == "sorprendida" then
+		fijar("neutral")
+	end
+
+	local etiquetaRespuesta = agregarLog(false, texto, panelAbierto)
+	sonar("inicio")
+	estado.hablando = true
+	estado.sucio = true
+
+	local visible = texto
+	if largo > Config.MaxCaracteresBurbuja then
+		local corte = (utf8.offset(texto, Config.MaxCaracteresBurbuja) or (#texto + 1)) - 1
+		visible = string.sub(texto, 1, corte) .. "…"
+	end
+	local total = utf8.len(visible) or #visible
+
+	if panelAbierto then
+		ocultarBurbuja()
+		escribiendo = { etiqueta = etiquetaRespuesta, n = 0, mostrados = 0, total = utf8.len(texto) or #texto }
+	else
+		task.spawn(mostrarBurbuja, visible, id, total)
+	end
+end
+
+function Mika.AgregarUsuario(texto)
+	asegurar()
+	actividad()
+	agregarLog(true, tostring(texto))
+end
+
+function Mika.AbrirPanel()
+	asegurar()
+	actividad()
+	abrirPanel()
+end
+
+function Mika.CerrarPanel()
+	asegurar()
+	cerrarPanel()
+end
+
+function Mika.Volumen(v)
+	Config.Volumen = math.clamp(tonumber(v) or Config.Volumen, 0, 1)
+end
+
+function Mika.Silenciar(silenciado)
+	Config.Sonidos = not silenciado
+	actualizarBotonSon()
+end
+
+function Mika.Mostrar()
+	asegurar()
+	if gui then
+		gui.Enabled = true
+	end
+end
+
+function Mika.Ocultar()
+	if gui then
+		gui.Enabled = false
+	end
+end
+
+function Mika.Destruir()
+	for _, c in ipairs(conexiones) do
+		c:Disconnect()
+	end
+	table.clear(conexiones)
+	if gui then
+		gui:Destroy()
+	end
+	gui = nil
+	Mika.Gui = nil
+	iniciado = false
+end
+
+
+
+Mika.Iniciar()
+
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then
     return
 end
 
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-local UI = {
-    Connections = {},
-    MessagesCreated = 0
-}
-
-local function CreateObject(className, parent, properties)
-    local object = Instance.new(className)
-    for property, value in pairs(properties or {}) do
-        object[property] = value
-    end
-    object.Parent = parent
-    return object
-end
-
-local function AddMessage(speaker, content)
-    UI.MessagesCreated += 1
-    local message = CreateObject("TextLabel", UI.Messages, {
-        Name = "Message_" .. tostring(UI.MessagesCreated),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Size = UDim2.new(1, -14, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        Font = Enum.Font.SourceSans,
-        Text = speaker .. ":\n" .. tostring(content),
-        TextColor3 = speaker == "Tú" and Color3.fromRGB(190, 220, 255) or Color3.fromRGB(235, 235, 235),
-        TextSize = 16,
-        TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Top,
-        LayoutOrder = UI.MessagesCreated
-    })
-    message:SetAttribute("MikaMessage", true)
-    task.defer(function()
-        if UI.Messages and UI.Messages.Parent then
-            UI.Messages.CanvasPosition = Vector2.new(0, math.max(0, UI.Layout.AbsoluteContentSize.Y - UI.Messages.AbsoluteSize.Y))
-        end
-    end)
-    return message
-end
-
-local previousGui = PlayerGui:FindFirstChild("MikaLocalAI_Base")
-if previousGui then
-    previousGui:Destroy()
-end
-local previousBridge = PlayerGui:FindFirstChild("MikaLocalAI_Bridge")
+local previousBridge = LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("MikaLocalAI_Bridge")
 if previousBridge then
     previousBridge:Destroy()
 end
 
-UI.Screen = CreateObject("ScreenGui", PlayerGui, {
-    Name = "MikaLocalAI_Base",
-    ResetOnSpawn = false,
-    IgnoreGuiInset = true,
-    DisplayOrder = 9999,
-    Enabled = true,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-})
-
-UI.Panel = CreateObject("Frame", UI.Screen, {
-    Name = "Main",
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromOffset(520, 440),
-    Visible = true,
-    Active = true,
-    BackgroundColor3 = Color3.fromRGB(28, 28, 28),
-    BorderColor3 = Color3.fromRGB(85, 85, 85),
-    BorderSizePixel = 1
-})
-
-UI.Scale = CreateObject("UIScale", UI.Panel, {Scale = 1})
-local Camera = workspace.CurrentCamera
-if Camera then
-    local function RefreshScale()
-        local viewport = Camera.ViewportSize
-        UI.Scale.Scale = math.clamp(math.min((viewport.X - 20) / 520, (viewport.Y - 20) / 440), 0.5, 1)
-    end
-    RefreshScale()
-    UI.Connections[#UI.Connections + 1] = Camera:GetPropertyChangedSignal("ViewportSize"):Connect(RefreshScale)
-end
-
-UI.Header = CreateObject("TextLabel", UI.Panel, {
-    Name = "Header",
-    Position = UDim2.fromOffset(8, 6),
-    Size = UDim2.new(1, -16, 0, 28),
-    BackgroundTransparency = 1,
-    Font = Enum.Font.SourceSansBold,
-    Text = "Mika | Base local",
-    TextColor3 = Color3.fromRGB(245, 245, 245),
-    TextSize = 20,
-    TextXAlignment = Enum.TextXAlignment.Left
-})
-
-UI.Status = CreateObject("TextLabel", UI.Panel, {
-    Name = "Status",
-    Position = UDim2.fromOffset(8, 34),
-    Size = UDim2.new(1, -16, 0, 20),
-    BackgroundTransparency = 1,
-    Font = Enum.Font.SourceSans,
-    Text = "Sin APIs activas | " .. tostring(MikaLocalAI.GetKnowledgeCount()) .. " entradas locales",
-    TextColor3 = Color3.fromRGB(170, 170, 170),
-    TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Left
-})
-
-UI.Messages = CreateObject("ScrollingFrame", UI.Panel, {
-    Name = "Conversation",
-    Position = UDim2.fromOffset(8, 60),
-    Size = UDim2.new(1, -16, 1, -116),
-    BackgroundColor3 = Color3.fromRGB(19, 19, 19),
-    BorderColor3 = Color3.fromRGB(65, 65, 65),
-    BorderSizePixel = 1,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollBarThickness = 6,
-    ScrollingDirection = Enum.ScrollingDirection.Y
-})
-
-UI.Layout = CreateObject("UIListLayout", UI.Messages, {
-    SortOrder = Enum.SortOrder.LayoutOrder,
-    Padding = UDim.new(0, 8)
-})
-
-UI.Padding = CreateObject("UIPadding", UI.Messages, {
-    PaddingTop = UDim.new(0, 8),
-    PaddingBottom = UDim.new(0, 8),
-    PaddingLeft = UDim.new(0, 8),
-    PaddingRight = UDim.new(0, 8)
-})
-
-UI.Input = CreateObject("TextBox", UI.Panel, {
-    Name = "QuestionInput",
-    Position = UDim2.new(0, 8, 1, -46),
-    Size = UDim2.new(1, -104, 0, 38),
-    BackgroundColor3 = Color3.fromRGB(42, 42, 42),
-    BorderColor3 = Color3.fromRGB(90, 90, 90),
-    ClearTextOnFocus = false,
-    Font = Enum.Font.SourceSans,
-    PlaceholderText = "Pregunta sobre MatrixHub, Roblox o Luau...",
-    Text = "",
-    TextColor3 = Color3.fromRGB(245, 245, 245),
-    PlaceholderColor3 = Color3.fromRGB(155, 155, 155),
-    TextSize = 16,
-    TextXAlignment = Enum.TextXAlignment.Left
-})
-
-UI.Send = CreateObject("TextButton", UI.Panel, {
-    Name = "Send",
-    Position = UDim2.new(1, -88, 1, -46),
-    Size = UDim2.fromOffset(80, 38),
-    BackgroundColor3 = Color3.fromRGB(55, 75, 65),
-    BorderColor3 = Color3.fromRGB(105, 125, 115),
-    Font = Enum.Font.SourceSansBold,
-    Text = "Enviar",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 16
-})
-
-local SubmitBusy = false
-local function SubmitQuestion()
-    if SubmitBusy then
-        return
-    end
-    local question = UI.Input.Text
-    if type(question) ~= "string" or Normalize(question) == "" then
-        return
-    end
-    SubmitBusy = true
-    UI.Input.Text = ""
-    AddMessage("Tú", question)
-    local pendingMessage = AddMessage("Mika", "Mika responde en: 60")
-    task.spawn(function()
-        local answer = MikaLocalAI.Answer(question, function(remaining)
-            if pendingMessage and pendingMessage.Parent then
-                pendingMessage.Text = "Mika:\nMika responde en: " .. tostring(remaining)
-            end
-        end)
-        if pendingMessage and pendingMessage.Parent then
-            pendingMessage.Text = "Mika:\n" .. tostring(answer)
-        end
-        SubmitBusy = false
-    end)
-end
-
-UI.Connections[#UI.Connections + 1] = UI.Send.Activated:Connect(SubmitQuestion)
-UI.Connections[#UI.Connections + 1] = UI.Input.FocusLost:Connect(function(enterPressed)
-    if enterPressed then
-        SubmitQuestion()
-    end
-end)
-
-UI.Bridge = CreateObject("Folder", PlayerGui, {
-    Name = "MikaLocalAI_Bridge"
-})
+local MikaBridge = Instance.new("Folder")
+MikaBridge.Name = "MikaLocalAI_Bridge"
+MikaBridge.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local function AddBridgeFunction(name, callback)
     local bindable = Instance.new("BindableFunction")
     bindable.Name = name
     bindable.OnInvoke = callback
-    bindable.Parent = UI.Bridge
+    bindable.Parent = MikaBridge
     return bindable
 end
 
-UI.BridgeAsk = AddBridgeFunction("Ask", function(question)
-    return MikaLocalAI.Answer(question)
+AddBridgeFunction("Ask", function(question)
+    local value = tostring(question or "")
+    local allowed, blockedMessage = MikaLocalAI.CheckInput(value)
+    if not allowed then
+        return blockedMessage
+    end
+    return MikaLocalAI.Answer(value)
 end)
-UI.BridgeSearch = AddBridgeFunction("Search", function(question, limit)
+AddBridgeFunction("Search", function(question, limit)
     return MikaLocalAI.Search(question, limit)
 end)
-UI.BridgeKnowledge = AddBridgeFunction("GetKnowledge", function()
+AddBridgeFunction("GetKnowledge", function()
     return MikaLocalAI.GetKnowledge()
 end)
-UI.BridgeHistory = AddBridgeFunction("GetHistory", function()
+AddBridgeFunction("GetHistory", function()
     return MikaLocalAI.GetHistory()
 end)
-UI.BridgeProviderState = AddBridgeFunction("GetProviderState", function()
+AddBridgeFunction("GetProviderState", function()
     return MikaLocalAI.GetProviderState()
 end)
-UI.BridgeSetProvider = AddBridgeFunction("SetProvider", function(name, enabled)
+AddBridgeFunction("SetProvider", function(name, enabled)
     return MikaLocalAI.SetProvider(name, enabled)
 end)
-UI.BridgeHide = AddBridgeFunction("Hide", function()
-    MikaLocalAI.Hide()
+AddBridgeFunction("Hide", function()
+    Mika.Ocultar()
     return true
 end)
-UI.BridgeShow = AddBridgeFunction("Show", function()
-    MikaLocalAI.Show()
+AddBridgeFunction("Show", function()
+    Mika.Mostrar()
     return true
+end)
+
+local MikaBusy = false
+local MikaConnection = Mika.Enviado:Connect(function(question)
+    if MikaBusy then
+        Mika.Decir("Espera un momento, todavía estoy respondiendo.", "pensando")
+        return
+    end
+
+    local allowed, blockedMessage = MikaLocalAI.CheckInput(question)
+    if not allowed then
+        Mika.Decir(blockedMessage, "molesta")
+        return
+    end
+
+    MikaBusy = true
+    Mika.Pensando(true)
+
+    task.spawn(function()
+        local ok, answer = pcall(function()
+            return MikaLocalAI.Answer(question)
+        end)
+
+        Mika.Pensando(false)
+        if ok then
+            Mika.Decir(tostring(answer or "No pude generar una respuesta."))
+        else
+            Mika.Decir("Ocurrió un error al responder. Intenta de nuevo.", "confundida")
+        end
+        MikaBusy = false
+    end)
 end)
 
 function MikaLocalAI.Show()
-    if UI.Screen and UI.Screen.Parent then
-        UI.Screen.Enabled = true
-    end
+    Mika.Mostrar()
 end
 
 function MikaLocalAI.Hide()
-    if UI.Screen and UI.Screen.Parent then
-        UI.Screen.Enabled = false
-    end
+    Mika.Ocultar()
 end
 
 function MikaLocalAI.Destroy()
-    for _, connection in ipairs(UI.Connections) do
-        if connection and connection.Connected then
-            connection:Disconnect()
-        end
+    if MikaConnection and MikaConnection.Connected then
+        MikaConnection:Disconnect()
     end
-    table.clear(UI.Connections)
-    if UI.Screen and UI.Screen.Parent then
-        UI.Screen:Destroy()
+    if MikaBridge and MikaBridge.Parent then
+        MikaBridge:Destroy()
     end
-    if UI.Bridge and UI.Bridge.Parent then
-        UI.Bridge:Destroy()
-    end
+    Mika.Destruir()
 end
 
-MikaLocalAI.UI = UI.Screen
-MikaLocalAI.Bridge = UI.Bridge
+MikaLocalAI.UI = Mika.Gui
+MikaLocalAI.Bridge = MikaBridge
 MikaLocalAI.ExternalAdapter = ExternalAdapter
 
-AddMessage("Mika", "Estoy activa en modo local. Puedo buscar conceptos de Roblox, Luau y las funciones documentadas de MatrixHub. También relaciono expresiones parecidas aunque no uses el nombre exacto de una función.")
-
-UI.Screen.Enabled = true
-UI.Panel.Visible = true
-UI.Panel.Position = UDim2.fromScale(0.5, 0.5)
-UI.Panel.ZIndex = 10
-
-return
+return MikaLocalAI
