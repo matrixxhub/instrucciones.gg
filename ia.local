@@ -1901,11 +1901,9 @@ local function AddMessage(speaker, content)
     UI.MessagesCreated += 1
     local message = CreateObject("TextLabel", UI.Messages, {
         Name = "Message_" .. tostring(UI.MessagesCreated),
-        BackgroundTransparency = 1,
         BorderSizePixel = 0,
         Size = UDim2.new(1, -14, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
-        Font = Enum.Font.SourceSans,
         Text = speaker .. ":\n" .. tostring(content),
         TextColor3 = speaker == "Tú" and Color3.fromRGB(226, 205, 140) or Color3.fromRGB(214, 255, 236),
         TextSize = 14,
