@@ -1585,25 +1585,30 @@ function MikaLocalAI.Answer(question, onCountdown)
             providerFailed = true
             MikaLastProviderError = "El proveedor Gemini no está disponible."
         end
-        MikaLocalAI.SetProvider("Gemini", false)
+        if completed then
+            MikaLocalAI.SetProvider("Gemini", false)
+        end
     end
     local localAnswer = MikaLocalAI.AnswerLocal(question)
     if type(localAnswer) == "string" and Normalize(localAnswer) ~= "" then
         if providerFailed then
-            return "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n" .. localAnswer
+            local prefix = MikaLastProviderError:find("Tiempo agotado", 1, true) and "GEMINI NO RESPONDIÓ A TIEMPO.\n\n" or "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n"
+            return prefix .. localAnswer
         end
         return localAnswer
     end
     local sourceAnswer = BuildSourceAnswer(question)
     if type(sourceAnswer) == "string" and Normalize(sourceAnswer) ~= Normalize(MATRIXHUB_NO_ANSWER) then
         if providerFailed then
-            return "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n" .. sourceAnswer
+            local prefix = MikaLastProviderError:find("Tiempo agotado", 1, true) and "GEMINI NO RESPONDIÓ A TIEMPO.\n\n" or "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n"
+            return prefix .. sourceAnswer
         end
         return sourceAnswer
     end
     SaveHistory(question, MATRIXHUB_NO_ANSWER)
     if providerFailed then
-        return "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n" .. MATRIXHUB_NO_ANSWER
+        local prefix = MikaLastProviderError:find("Tiempo agotado", 1, true) and "GEMINI NO RESPONDIÓ A TIEMPO.\n\n" or "GEMINI NO PUDE RESPONDER. API DESACTIVADA.\n\n"
+        return prefix .. MATRIXHUB_NO_ANSWER
     end
     return MATRIXHUB_NO_ANSWER
 end
