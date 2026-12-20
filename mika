@@ -807,7 +807,7 @@ function Mika.Iniciar()
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, panel)
 	nuevo("TextLabel", {
-		Text = "LOCAL ASSISTANT",
+		Text = "GEMINI API",
 		Font = Enum.Font.Jura,
 		TextSize = 9,
 		TextColor3 = Color3.fromRGB(137, 143, 157),
