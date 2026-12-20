@@ -1507,10 +1507,33 @@ function MikaLocalAI.GetProviderState()
     }
 end
 
+local MIKA_OPENAI_PROXY_URL = "https://YOUR-WORKER.workers.dev/ask"
+
 function MikaLocalAI.Answer(question)
     if type(question) ~= "string" or Normalize(question) == "" then
         return "Escribe una pregunta."
     end
+
+    local command = string.lower(question):match("^%s*(.-)%s*$")
+    if command == "/api" then
+        if MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
+            return "La API todavía no está configurada. Falta conectar la URL del servidor privado."
+        end
+        local enabled, message = MikaLocalAI.SetProvider("Gemini", true)
+        if enabled then
+            return "API activada. Mika usará Gemini y recurrirá al conocimiento local si no obtiene respuesta."
+        end
+        return tostring(message or "No se pudo activar la API.")
+    elseif command == "/api off" then
+        MikaLocalAI.SetProvider("Gemini", false)
+        return "API desactivada. Mika responderá con su conocimiento local."
+    elseif command == "/api status" then
+        if ExternalAdapter.Enabled and ExternalAdapter.Active == "Gemini" then
+            return "API activada: Gemini."
+        end
+        return "API desactivada. Mika está usando el modo local."
+    end
+
     if ExternalAdapter.Enabled and ExternalAdapter.Active then
         local provider = ExternalAdapter.Providers[ExternalAdapter.Active]
         if type(provider) == "function" then
@@ -1532,8 +1555,6 @@ function MikaLocalAI.Answer(question)
     SaveHistory(question, MATRIXHUB_NO_ANSWER)
     return MATRIXHUB_NO_ANSWER
 end
-
-local MIKA_OPENAI_PROXY_URL = "https://YOUR-WORKER.workers.dev/ask"
 
 local function MikaOpenAIProvider(question, localResults)
     if type(MIKA_OPENAI_PROXY_URL) ~= "string" or MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
@@ -1602,10 +1623,7 @@ local function MikaOpenAIProvider(question, localResults)
     return answer
 end
 
-MikaLocalAI.RegisterProvider("OpenAI", MikaOpenAIProvider)
-if not MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
-    MikaLocalAI.SetProvider("OpenAI", true)
-end
+MikaLocalAI.RegisterProvider("Gemini", MikaOpenAIProvider)
 
 function MikaLocalAI.GetHistory()
     local copy = {}
