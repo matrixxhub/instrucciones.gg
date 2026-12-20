@@ -1831,50 +1831,7 @@ function MikaLocalAI.AddKnowledge(entry)
     return true
 end
 
-function MikaLocalAI.Connect(inputBox, sendButton, outputObject, onReply)
-    if not inputBox or not inputBox:IsA("TextBox") then
-        return false, "inputBox debe ser un TextBox."
-    end
-    if not sendButton or not sendButton:IsA("GuiButton") then
-        return false, "sendButton debe ser un GuiButton."
-    end
-    local busy = false
-    local function submit()
-        if busy then
-            return
-        end
-        local question = inputBox.Text
-        if type(question) ~= "string" or Normalize(question) == "" then
-            return
-        end
-        busy = true
-        local answer = MikaLocalAI.Answer(question)
-        if outputObject and (outputObject:IsA("TextLabel") or outputObject:IsA("TextBox")) then
-            outputObject.Text = answer
-        end
-        if type(onReply) == "function" then
-            task.spawn(onReply, question, answer)
-        end
-        inputBox.Text = ""
-        busy = false
-    end
-    local connection = sendButton.Activated:Connect(submit)
-    local enterConnection = inputBox.FocusLost:Connect(function(enterPressed)
-        if enterPressed then
-            submit()
-        end
-    end)
-    return true, {
-        Disconnect = function()
-            if connection.Connected then
-                connection:Disconnect()
-            end
-            if enterConnection.Connected then
-                enterConnection:Disconnect()
-            end
-        end
-    }
-end
+
 
 
 local Players = game:GetService("Players")
