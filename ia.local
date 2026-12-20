@@ -1897,9 +1897,9 @@ local Config = {
 	TiempoPanel = 20,
 	VelocidadTexto = 42,
 	MaxCaracteresBurbuja = 150,
-	AnchoBurbuja = 200,
-	AnchoPanel = 230,
-	AltoPanel = 164,
+	AnchoBurbuja = 230,
+	AnchoPanel = 286,
+	AltoPanel = 206,
 	ExpresionAutomatica = true,
 	Margen = 8,
 	Orden = 60,
@@ -1932,11 +1932,11 @@ local PALETA = {
 	T = Color3.fromRGB(236, 120, 130),
 }
 local COLOR_BRILLO = Color3.fromRGB(120, 255, 200)
-local COLOR_FONDO = Color3.fromRGB(7, 18, 15)
-local COLOR_ESMERALDA = Color3.fromRGB(46, 204, 143)
-local COLOR_ORO = Color3.fromRGB(212, 175, 55)
-local COLOR_TEXTO = Color3.fromRGB(214, 255, 236)
-local COLOR_USUARIO = Color3.fromRGB(226, 205, 140)
+local COLOR_FONDO = Color3.fromRGB(8, 9, 11)
+local COLOR_ESMERALDA = Color3.fromRGB(143, 184, 165)
+local COLOR_ORO = Color3.fromRGB(169, 160, 203)
+local COLOR_TEXTO = Color3.fromRGB(238, 240, 245)
+local COLOR_USUARIO = Color3.fromRGB(190, 178, 222)
 
 local BASE = {
 	"................",
@@ -2300,7 +2300,7 @@ local function agregarLog(esUsuario, texto, animar)
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Font = Enum.Font.RobotoMono,
+		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = esUsuario and COLOR_USUARIO or COLOR_TEXTO,
 		Text = (esUsuario and "> " or "") .. texto,
@@ -2622,30 +2622,29 @@ function Mika.Iniciar()
 
 	burbuja = nuevo("CanvasGroup", {
 		Name = "Burbuja",
-		BackgroundColor3 = COLOR_FONDO,
-		BackgroundTransparency = 0.12,
+		BackgroundColor3 = Color3.fromRGB(10, 10, 12),
+		BackgroundTransparency = 0.06,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		Visible = false,
 		ZIndex = 10,
 	}, capa)
-	nuevo("UICorner", { CornerRadius = UDim.new(0, 3) }, burbuja)
-	nuevo("UIStroke", { Color = COLOR_ESMERALDA, Thickness = 1, Transparency = 0.35 }, burbuja)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 7) }, burbuja)
+	nuevo("UIStroke", { Color = Color3.fromRGB(104, 112, 125), Thickness = 1, Transparency = 0.58 }, burbuja)
 	escalaB = nuevo("UIScale", {}, burbuja)
 	nuevo("Frame", {
-		Size = UDim2.new(1, -8, 0, 1),
-		Position = UDim2.fromOffset(4, 0),
-		BackgroundColor3 = COLOR_ORO,
-		BackgroundTransparency = 0.55,
+		Size = UDim2.new(1, -14, 0, 2),
+		Position = UDim2.fromOffset(7, 0),
+		BackgroundColor3 = COLOR_ESMERALDA,
 		BorderSizePixel = 0,
 	}, burbuja)
 	etiquetaB = nuevo("TextLabel", {
-		Position = UDim2.fromOffset(PAD, PAD),
+		Position = UDim2.fromOffset(PAD + 2, PAD + 1),
 		BackgroundTransparency = 1,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Font = Enum.Font.RobotoMono,
+		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = COLOR_TEXTO,
 		Text = "",
@@ -2654,95 +2653,126 @@ function Mika.Iniciar()
 	panel = nuevo("CanvasGroup", {
 		Name = "Panel",
 		Size = UDim2.fromOffset(Config.AnchoPanel, Config.AltoPanel),
-		BackgroundColor3 = COLOR_FONDO,
-		BackgroundTransparency = 0.08,
+		BackgroundColor3 = Color3.fromRGB(8, 9, 11),
+		BackgroundTransparency = 0.025,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		Visible = false,
 		ZIndex = 12,
 	}, capa)
-	nuevo("UICorner", { CornerRadius = UDim.new(0, 3) }, panel)
-	nuevo("UIStroke", { Color = COLOR_ESMERALDA, Thickness = 1, Transparency = 0.35 }, panel)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 9) }, panel)
+	nuevo("UIStroke", { Color = Color3.fromRGB(82, 88, 101), Thickness = 1, Transparency = 0.48 }, panel)
 	escalaP = nuevo("UIScale", {}, panel)
-	nuevo("Frame", {
-		Size = UDim2.new(1, -8, 0, 1),
-		Position = UDim2.fromOffset(4, 0),
-		BackgroundColor3 = COLOR_ORO,
-		BackgroundTransparency = 0.55,
+	local lineaSuperior = nuevo("Frame", {
+		Size = UDim2.new(1, -16, 0, 2),
+		Position = UDim2.fromOffset(8, 0),
+		BackgroundColor3 = COLOR_ESMERALDA,
 		BorderSizePixel = 0,
 	}, panel)
+	nuevo("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(143, 184, 165)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(169, 160, 203)),
+		}),
+	}, lineaSuperior)
 	nuevo("TextLabel", {
 		Text = "MIKA",
-		Font = Enum.Font.RobotoMono,
-		TextSize = 11,
-		TextColor3 = COLOR_ESMERALDA,
+		Font = Enum.Font.Michroma,
+		TextSize = 10,
+		TextColor3 = COLOR_TEXTO,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(8, 3),
-		Size = UDim2.fromOffset(60, 14),
+		Position = UDim2.fromOffset(10, 5),
+		Size = UDim2.fromOffset(72, 16),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, panel)
+	nuevo("TextLabel", {
+		Text = "LOCAL ASSISTANT",
+		Font = Enum.Font.Jura,
+		TextSize = 9,
+		TextColor3 = Color3.fromRGB(137, 143, 157),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(10, 19),
+		Size = UDim2.fromOffset(100, 13),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, panel)
 	botonSon = nuevo("TextButton", {
-		Font = Enum.Font.RobotoMono,
-		TextSize = 10,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 9,
 		Text = "",
-		BackgroundTransparency = 1,
+		TextColor3 = COLOR_ESMERALDA,
+		BackgroundColor3 = Color3.fromRGB(18, 20, 23),
+		BackgroundTransparency = 0,
 		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -24, 0, 3),
-		Size = UDim2.fromOffset(36, 14),
+		Position = UDim2.new(1, -34, 0, 7),
+		Size = UDim2.fromOffset(42, 20),
 	}, panel)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 5) }, botonSon)
+	nuevo("UIStroke", { Color = Color3.fromRGB(75, 82, 94), Transparency = 0.65, Thickness = 1 }, botonSon)
 	local botonCerrar = nuevo("TextButton", {
-		Font = Enum.Font.RobotoMono,
-		TextSize = 11,
-		Text = "X",
-		TextColor3 = COLOR_TEXTO,
-		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		Text = "×",
+		TextColor3 = Color3.fromRGB(175, 180, 190),
+		BackgroundColor3 = Color3.fromRGB(18, 20, 23),
+		BackgroundTransparency = 0,
 		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 3),
-		Size = UDim2.fromOffset(16, 14),
+		Position = UDim2.new(1, -8, 0, 7),
+		Size = UDim2.fromOffset(20, 20),
 	}, panel)
-
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 5) }, botonCerrar)
 	logFrame = nuevo("ScrollingFrame", {
-		Position = UDim2.fromOffset(4, 20),
-		Size = UDim2.new(1, -8, 1, -52),
-		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(9, 39),
+		Size = UDim2.new(1, -18, 1, -81),
+		BackgroundColor3 = Color3.fromRGB(12, 13, 16),
+		BackgroundTransparency = 0.18,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 2,
-		ScrollBarImageColor3 = COLOR_ESMERALDA,
+		ScrollBarImageColor3 = Color3.fromRGB(143, 184, 165),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, panel)
-	nuevo("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3) }, logFrame)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 6) }, logFrame)
+	nuevo("UIPadding", {
+		PaddingLeft = UDim.new(0, 7),
+		PaddingRight = UDim.new(0, 7),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+	}, logFrame)
+	nuevo("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, logFrame)
 
 	caja = nuevo("TextBox", {
-		Position = UDim2.new(0, 4, 1, -28),
-		Size = UDim2.new(1, -34, 0, 24),
-		BackgroundColor3 = Color3.fromRGB(14, 34, 28),
+		Position = UDim2.new(0, 9, 1, -33),
+		Size = UDim2.new(1, -53, 0, 25),
+		BackgroundColor3 = Color3.fromRGB(18, 20, 23),
 		BorderSizePixel = 0,
 		PlaceholderText = "Escribe a Mika...",
-		PlaceholderColor3 = Color3.fromRGB(110, 150, 135),
+		PlaceholderColor3 = Color3.fromRGB(119, 125, 139),
 		Text = "",
 		TextColor3 = COLOR_TEXTO,
-		Font = Enum.Font.RobotoMono,
+		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false,
 		ClipsDescendants = true,
 	}, panel)
-	nuevo("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, caja)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 6) }, caja)
+	nuevo("UIStroke", { Color = Color3.fromRGB(73, 80, 92), Transparency = 0.62, Thickness = 1 }, caja)
+	nuevo("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, caja)
 	local botonEnviar = nuevo("TextButton", {
-		Position = UDim2.new(1, -26, 1, -28),
-		Size = UDim2.fromOffset(22, 24),
-		BackgroundColor3 = Color3.fromRGB(18, 70, 52),
+		Position = UDim2.new(1, -35, 1, -33),
+		Size = UDim2.fromOffset(26, 25),
+		BackgroundColor3 = Color3.fromRGB(40, 61, 54),
 		BorderSizePixel = 0,
-		Text = ">",
-		TextColor3 = COLOR_TEXTO,
-		Font = Enum.Font.RobotoMono,
-		TextSize = 13,
-		AutoButtonColor = true,
+		Text = "↑",
+		TextColor3 = Color3.fromRGB(236, 243, 239),
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		AutoButtonColor = false,
 	}, panel)
+	nuevo("UICorner", { CornerRadius = UDim.new(0, 6) }, botonEnviar)
 
 	local function enviar()
 		local texto = string.match(caja.Text, "^%s*(.-)%s*$")
