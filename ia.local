@@ -1510,7 +1510,7 @@ end
 local MIKA_OPENAI_PROXY_URL = "https://matrix-hub-gateway.maticuentaparatiktok.workers.dev/ask"
 local MikaLastProviderError = "Aún no se ha realizado una petición."
 
-function MikaLocalAI.Answer(question)
+function MikaLocalAI.Answer(question, onCountdown)
     if type(question) ~= "string" or Normalize(question) == "" then
         return "Escribe una pregunta."
     end
@@ -1553,9 +1553,18 @@ function MikaLocalAI.Answer(question)
                 providerError = err
                 completed = true
             end)
-            local deadline = os.clock() + 20
-            while not completed and os.clock() < deadline do
-                task.wait(0.1)
+            local remaining = 60
+            if type(onCountdown) == "function" then
+                pcall(onCountdown, remaining)
+            end
+            while not completed and remaining > 0 do
+                task.wait(1)
+                if not completed then
+                    remaining -= 1
+                    if type(onCountdown) == "function" then
+                        pcall(onCountdown, remaining)
+                    end
+                end
             end
             if completed and providerOk and type(providerResult) == "string" and Normalize(providerResult) ~= "" then
                 MikaLastProviderError = "Respuesta recibida correctamente de Gemini."
@@ -1564,7 +1573,7 @@ function MikaLocalAI.Answer(question)
             end
             providerFailed = true
             if not completed then
-                MikaLastProviderError = "Tiempo agotado: Gemini no respondió en 20 segundos."
+                MikaLastProviderError = "Tiempo agotado: Gemini no respondió en 60 segundos."
             elseif not providerOk then
                 MikaLastProviderError = "Error del cliente: " .. tostring(providerResult):sub(1, 180)
             elseif type(providerError) == "string" and providerError ~= "" then
@@ -1941,14 +1950,30 @@ UI.Send = CreateObject("TextButton", UI.Panel, {
     TextSize = 16
 })
 
+local SubmitBusy = false
 local function SubmitQuestion()
+    if SubmitBusy then
+        return
+    end
     local question = UI.Input.Text
     if type(question) ~= "string" or Normalize(question) == "" then
         return
     end
+    SubmitBusy = true
     UI.Input.Text = ""
     AddMessage("Tú", question)
-    AddMessage("Mika", MikaLocalAI.Answer(question))
+    local pendingMessage = AddMessage("Mika", "Mika responde en: 60")
+    task.spawn(function()
+        local answer = MikaLocalAI.Answer(question, function(remaining)
+            if pendingMessage and pendingMessage.Parent then
+                pendingMessage.Text = "Mika:\nMika responde en: " .. tostring(remaining)
+            end
+        end)
+        if pendingMessage and pendingMessage.Parent then
+            pendingMessage.Text = "Mika:\n" .. tostring(answer)
+        end
+        SubmitBusy = false
+    end)
 end
 
 UI.Connections[#UI.Connections + 1] = UI.Send.Activated:Connect(SubmitQuestion)
