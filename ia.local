@@ -1508,6 +1508,7 @@ function MikaLocalAI.GetProviderState()
 end
 
 local MIKA_OPENAI_PROXY_URL = "https://matrix-hub-gateway.maticuentaparatiktok.workers.dev/ask"
+local MikaLastProviderError = "Aún no se ha realizado una petición."
 
 function MikaLocalAI.Answer(question)
     if type(question) ~= "string" or Normalize(question) == "" then
@@ -1529,7 +1530,7 @@ function MikaLocalAI.Answer(question)
         return "API desactivada. Mika responderá con su conocimiento local."
     elseif command == "/api status" then
         if ExternalAdapter.Enabled and ExternalAdapter.Active == "Gemini" then
-            return "API activada: Gemini."
+            return "API activada: Gemini. Último estado: " .. tostring(MikaLastProviderError)
         end
         return "API desactivada. Mika está usando el modo local."
     end
@@ -1537,10 +1538,18 @@ function MikaLocalAI.Answer(question)
     if ExternalAdapter.Enabled and ExternalAdapter.Active then
         local provider = ExternalAdapter.Providers[ExternalAdapter.Active]
         if type(provider) == "function" then
-            local ok, result = pcall(provider, question, MikaLocalAI.Search(question, 6))
+            local ok, result, providerError = pcall(provider, question, MikaLocalAI.Search(question, 6))
             if ok and type(result) == "string" and Normalize(result) ~= "" then
+                MikaLastProviderError = "Conexión confirmada con Gemini."
                 SaveHistory(question, result)
                 return result
+            end
+            if not ok then
+                MikaLastProviderError = "Error del cliente: " .. tostring(result):sub(1, 180)
+            elseif type(providerError) == "string" and providerError ~= "" then
+                MikaLastProviderError = providerError:sub(1, 220)
+            else
+                MikaLastProviderError = "La petición no devolvió una respuesta válida."
             end
         end
     end
@@ -1558,12 +1567,12 @@ end
 
 local function MikaOpenAIProvider(question, localResults)
     if type(MIKA_OPENAI_PROXY_URL) ~= "string" or MIKA_OPENAI_PROXY_URL:find("YOUR%-WORKER") then
-        return nil
+        return nil, "URL del Worker no configurada."
     end
 
     local requestFunction = request or http_request or (syn and syn.request) or (http and http.request)
     if type(requestFunction) ~= "function" then
-        return nil
+        return nil, "Este ejecutor no ofrece una función HTTP compatible."
     end
 
     local httpService = game:GetService("HttpService")
@@ -1587,7 +1596,7 @@ local function MikaOpenAIProvider(question, localResults)
         })
     end)
     if not okEncode or type(encodeResult) ~= "string" then
-        return nil
+        return nil, "No se pudo preparar el JSON de la petición."
     end
     encoded = encodeResult
 
@@ -1600,25 +1609,34 @@ local function MikaOpenAIProvider(question, localResults)
         Body = encoded
     })
     if not okRequest or type(response) ~= "table" then
-        return nil
+        return nil, "Fallo HTTP: " .. tostring(response):sub(1, 160)
     end
 
     local status = tonumber(response.StatusCode or response.Status or 0)
     local responseBody = response.Body or response.body
     if status < 200 or status >= 300 or type(responseBody) ~= "string" then
-        return nil
+        local detail = "HTTP " .. tostring(status)
+        if type(responseBody) == "string" then
+            local okError, errorData = pcall(function()
+                return httpService:JSONDecode(responseBody)
+            end)
+            if okError and type(errorData) == "table" then
+                detail = detail .. ": " .. tostring(errorData.error or errorData.message or "Error del servidor")
+            end
+        end
+        return nil, detail
     end
 
     local okDecode, decoded = pcall(function()
         return httpService:JSONDecode(responseBody)
     end)
     if not okDecode or type(decoded) ~= "table" or type(decoded.text) ~= "string" then
-        return nil
+        return nil, "El Worker respondió, pero el formato JSON no es válido."
     end
 
     local answer = decoded.text:gsub("^%s+", ""):gsub("%s+$", "")
     if answer == "" then
-        return nil
+        return nil, "Gemini devolvió una respuesta vacía."
     end
     return answer
 end
