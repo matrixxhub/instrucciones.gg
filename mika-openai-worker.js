@@ -23,7 +23,7 @@ function extractOpenAIText(data) {
   return "";
 }
 
-async function callGemini(env, prompt) {
+async function callGemini(env, prompt, noTimeout) {
   if (!env.GEMINI_API_KEY) throw new Error("Falta el secreto GEMINI_API_KEY en Cloudflare.");
   const models = [
     env.GEMINI_MODEL || "gemini-3.5-flash",
@@ -35,7 +35,7 @@ async function callGemini(env, prompt) {
     try {
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
-        signal: AbortSignal.timeout(15000),
+        ...(noTimeout ? {} : { signal: AbortSignal.timeout(15000) }),
         headers: {
           "content-type": "application/json",
           "x-goog-api-key": env.GEMINI_API_KEY
@@ -64,10 +64,10 @@ async function callGemini(env, prompt) {
   throw new Error(lastError);
 }
 
-async function callGroq(env, prompt) {
+async function callGroq(env, prompt, noTimeout) {
   if (!env.GROQ_API_KEY) return "";
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    signal: AbortSignal.timeout(10000),
+    ...(noTimeout ? {} : { signal: AbortSignal.timeout(10000) }),
     method: "POST",
     headers: {
       "authorization": `Bearer ${env.GROQ_API_KEY}`,
@@ -88,10 +88,10 @@ async function callGroq(env, prompt) {
   return extractOpenAIText(data);
 }
 
-async function callOpenRouter(env, prompt) {
+async function callOpenRouter(env, prompt, noTimeout) {
   if (!env.OPENROUTER_API_KEY) return "";
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    signal: AbortSignal.timeout(10000),
+    ...(noTimeout ? {} : { signal: AbortSignal.timeout(10000) }),
     method: "POST",
     headers: {
       "authorization": `Bearer ${env.OPENROUTER_API_KEY}`,
@@ -165,10 +165,11 @@ export default {
       JSON.stringify(context)
     ].join("\n");
 
+    const noTimeout = body.noTimeout === true;
     const providers = [
-      ["Gemini", () => callGemini(env, prompt)],
-      ["Groq", () => callGroq(env, prompt)],
-      ["OpenRouter", () => callOpenRouter(env, prompt)]
+      ["Gemini", () => callGemini(env, prompt, noTimeout)],
+      ["Groq", () => callGroq(env, prompt, noTimeout)],
+      ["OpenRouter", () => callOpenRouter(env, prompt, noTimeout)]
     ];
     const errors = [];
     for (const [name, run] of providers) {
