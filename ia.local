@@ -1522,7 +1522,8 @@ function MikaLocalAI.Answer(question)
         end
         local enabled, message = MikaLocalAI.SetProvider("Gemini", true)
         if enabled then
-            return "API activada. Mika usará Gemini y recurrirá al conocimiento local si no obtiene respuesta."
+            MikaLastProviderError = "API activada; esperando la primera respuesta real."
+            return "API activada. Mika comprobará Gemini en la siguiente pregunta."
         end
         return tostring(message or "No se pudo activar la API.")
     elseif command == "/local" or command == "/api off" then
@@ -1533,26 +1534,43 @@ function MikaLocalAI.Answer(question)
         if ExternalAdapter.Enabled and ExternalAdapter.Active == "Gemini" then
             return "API activada: Gemini. Último estado: " .. tostring(MikaLastProviderError)
         end
-        return "API desactivada. Mika está usando el modo local."
+        return "API desactivada. Mika está usando el modo local. Último estado: " .. tostring(MikaLastProviderError)
     end
 
     local providerFailed = false
     if ExternalAdapter.Enabled and ExternalAdapter.Active then
         local provider = ExternalAdapter.Providers[ExternalAdapter.Active]
         if type(provider) == "function" then
-            local ok, result, providerError = pcall(provider, question, MikaLocalAI.Search(question, 6))
-            if ok and type(result) == "string" and Normalize(result) ~= "" then
-                MikaLastProviderError = "Conexión confirmada con Gemini."
-                SaveHistory(question, result)
-                return result
+            local completed = false
+            local providerOk = false
+            local providerResult = nil
+            local providerError = nil
+            local localResults = MikaLocalAI.Search(question, 6)
+            task.spawn(function()
+                local ok, result, err = pcall(provider, question, localResults)
+                providerOk = ok
+                providerResult = result
+                providerError = err
+                completed = true
+            end)
+            local deadline = os.clock() + 20
+            while not completed and os.clock() < deadline do
+                task.wait(0.1)
+            end
+            if completed and providerOk and type(providerResult) == "string" and Normalize(providerResult) ~= "" then
+                MikaLastProviderError = "Respuesta recibida correctamente de Gemini."
+                SaveHistory(question, providerResult)
+                return providerResult
             end
             providerFailed = true
-            if not ok then
-                MikaLastProviderError = "Error del cliente: " .. tostring(result):sub(1, 180)
+            if not completed then
+                MikaLastProviderError = "Tiempo agotado: Gemini no respondió en 20 segundos."
+            elseif not providerOk then
+                MikaLastProviderError = "Error del cliente: " .. tostring(providerResult):sub(1, 180)
             elseif type(providerError) == "string" and providerError ~= "" then
                 MikaLastProviderError = providerError:sub(1, 220)
             else
-                MikaLastProviderError = "La petición no devolvió una respuesta válida."
+                MikaLastProviderError = "Gemini devolvió una respuesta vacía o inválida."
             end
         else
             providerFailed = true
