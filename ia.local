@@ -1154,6 +1154,39 @@ function MikaLocalAI.Search(question, limit)
         return {}
     end
 
+    local normalizedQuestion = Normalize(question)
+    local priorityResults = {}
+    for _, entry in ipairs(Knowledge) do
+        if entry.Category == "Personas de MatrixHub" then
+            local normalizedTitle = Normalize(entry.Title)
+            local normalizedKeywords = Normalize(entry.Keywords)
+            local exactAlias = normalizedTitle == normalizedQuestion
+            if not exactAlias then
+                for alias in normalizedKeywords:gmatch("%S+") do
+                    if alias == normalizedQuestion then
+                        exactAlias = true
+                        break
+                    end
+                end
+            end
+            if not exactAlias and #normalizedQuestion > 3 and normalizedKeywords:find(normalizedQuestion, 1, true) then
+                exactAlias = true
+            end
+            if exactAlias then
+                priorityResults[#priorityResults + 1] = {
+                    Title = entry.Title,
+                    Category = entry.Category,
+                    Description = entry.Description,
+                    Source = entry.Source,
+                    Score = 1000
+                }
+            end
+        end
+    end
+    if #priorityResults > 0 then
+        return priorityResults
+    end
+
     local correctedQuestion = CorrectSpelling(question)
     local expanded = ExpandQuestion(correctedQuestion)
     local results = {}
