@@ -1,0 +1,3 @@
+scene_id,start_s,end_s,duration_s,shot,background,character,action,on_screen_text,voice_line,music,sfx,notes
+S01,0,4,4,wide,,,,,,,,,
+S02,4,8,4,medium,,,,,,,,,
