@@ -1,0 +1,1 @@
+Guardar previews y renders finales. Mantener parámetros de render y reportes de validación.
