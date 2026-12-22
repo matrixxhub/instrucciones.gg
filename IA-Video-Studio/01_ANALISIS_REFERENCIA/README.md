@@ -1,0 +1,1 @@
+Coloca aquí el MP4 de referencia que quieras analizar. Claude debe inspeccionarlo directamente y crear reference_analysis.md con timestamps, planos, acciones, texto y audio verificables. El video original no se incluyó en este commit: esta carga se hizo mediante el conector de GitHub, que en este flujo solo admite archivos de texto.
