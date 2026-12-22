@@ -1,0 +1,7 @@
+Abre esta carpeta como proyecto en Claude Code.
+
+PRIMER PROMPT:
+"Lee README.md, 00_INSTRUCCIONES_IA/CLAUDE.md, 00_INSTRUCCIONES_IA/AGENTS.md y 08_REFERENCIAS_GITHUB/REPOSITORIOS.md. Inspecciona el video de referencia que te proporcionaré. No renderices todavía. Analiza escenas, tiempos, estilo, movimientos, texto, música y efectos verificables. Crea reference_analysis.md y propone una arquitectura basada en Remotion. No inventes sonidos ni afirmes haberlos descargado."
+
+SEGUNDO PROMPT:
+"Construye un animatic de 10 segundos en Remotion con assets provisionales, movimiento de cámara, animación de personaje por capas, subtítulos y pistas separadas de voz, música y SFX. Renderiza un preview y ejecuta QA. No hagas todavía el video completo."
