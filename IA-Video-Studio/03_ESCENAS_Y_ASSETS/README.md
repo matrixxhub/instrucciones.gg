@@ -1,0 +1,1 @@
+Fondos, personajes, expresiones, props, SVG, PNG y otros assets visuales. Mantener archivos por producción y registrar licencias.
