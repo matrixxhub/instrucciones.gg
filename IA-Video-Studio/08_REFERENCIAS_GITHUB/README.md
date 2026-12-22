@@ -1,0 +1,1 @@
+Índice de repositorios y motores investigados. Revisar licencias y seguridad antes de integrar.
