@@ -1,0 +1,1 @@
+Código de escenas, componentes Remotion, animaciones, keyframes, easing, cámara, parallax y sincronización.
